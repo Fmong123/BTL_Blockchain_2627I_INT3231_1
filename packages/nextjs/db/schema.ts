@@ -1,4 +1,24 @@
-import { boolean, integer, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp } from "drizzle-orm/pg-core";
+import type { Registration, WorkDetails } from "~~/utils/copyrightDetails";
+
+export const registrationDrafts = pgTable(
+  "registration_drafts",
+  {
+    chainId: integer("chain_id").notNull(),
+    contract: text().notNull(),
+    wallet: text().notNull(),
+    fileHash: text("file_hash").notNull(),
+    preparationId: text("preparation_id").notNull().default("legacy"),
+    payload: jsonb().$type<Registration>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  table => [
+    primaryKey({
+      name: "registration_drafts_pkey",
+      columns: [table.chainId, table.contract, table.wallet, table.fileHash, table.preparationId],
+    }),
+  ],
+);
 
 export const challenges = pgTable("siwe_challenges", {
   nonce: text().primaryKey(),
@@ -57,5 +77,22 @@ export const licenseTerms = pgTable(
   },
   table => [
     primaryKey({ columns: [table.chainId, table.contract, table.grantHash, table.blockHash, table.licenseId] }),
+  ],
+);
+
+export const workRevisions = pgTable(
+  "work_revisions",
+  {
+    id: serial().primaryKey(),
+    chainId: integer("chain_id").notNull(),
+    contract: text().notNull(),
+    fileHash: text("file_hash").notNull(),
+    blockHash: text("block_hash").notNull(),
+    editor: text().notNull(),
+    changedAt: timestamp("changed_at", { withTimezone: true }),
+    details: jsonb().$type<WorkDetails>().notNull(),
+  },
+  table => [
+    index("work_revisions_lookup").on(table.chainId, table.contract, table.fileHash, table.blockHash, table.id),
   ],
 );
