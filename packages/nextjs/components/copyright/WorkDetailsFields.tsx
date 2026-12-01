@@ -366,18 +366,24 @@ export function WorkDetailsSummary({ details }: { details: WorkDetails }) {
         <div className="bqs-span-all">
           <dt>Link phát hành do người đăng ký cung cấp</dt>
           <dd>
-            <ul className="flex flex-wrap gap-2">
-              {details.releaseUrls.map(url => (
-                <li key={url}>
-                  <a className="btn btn-outline btn-sm" href={url} target="_blank" rel="noopener noreferrer">
-                    {releaseUrlLabel(url)}
-                  </a>
-                </li>
-              ))}
-            </ul>
+            <ReleaseLinks urls={details.releaseUrls} />
           </dd>
         </div>
       )}
     </dl>
+  );
+}
+
+export function ReleaseLinks({ urls }: { urls: string[] }) {
+  return (
+    <ul className="flex flex-wrap gap-2">
+      {urls.map(url => (
+        <li key={url}>
+          <a className="btn btn-outline btn-sm" href={url} target="_blank" rel="noopener noreferrer">
+            {releaseUrlLabel(url)}
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -7,19 +7,29 @@ import { notification } from "~~/utils/scaffold-eth";
 import { publicUrl, verificationPath } from "~~/utils/shareLinks";
 
 export function WorkSharePanel({ fileHash }: { fileHash: `0x${string}` }) {
+  return (
+    <ShareLinkPanel
+      path={verificationPath(fileHash)}
+      title="Chia sẻ trang xác minh"
+      description="Người nhận có thể xem bản ghi và giấy phép mà không cần kết nối ví."
+    />
+  );
+}
+
+export function ShareLinkPanel({ path, title, description }: { path: string; title: string; description: string }) {
   const [url, setUrl] = useState("");
   useEffect(() => {
-    setUrl(publicUrl(window.location.href, verificationPath(fileHash)));
-  }, [fileHash]);
+    setUrl(publicUrl(window.location.href, path));
+  }, [path]);
 
   return (
     <details className="bqs-lookup-summary mt-5">
-      <summary>Chia sẻ trang xác minh</summary>
+      <summary>{title}</summary>
       {url && (
         <div className="bqs-lookup-body bqs-share-layout">
-          <QRCodeSVG value={url} size={176} marginSize={4} title="QR mở trang xác minh tác phẩm" />
+          <QRCodeSVG value={url} size={176} marginSize={4} title={title} />
           <div className="min-w-0 flex-1 basis-56 space-y-3">
-            <p className="m-0">Người nhận có thể xem bản ghi và giấy phép mà không cần kết nối ví.</p>
+            <p className="m-0">{description}</p>
             <a className="link block break-all" href={url}>
               {url}
             </a>
