@@ -21,7 +21,7 @@ const detailLabels: Record<keyof WorkDetails, string> = {
   parties: "Các bên và vai trò",
   basis: "Căn cứ quyền",
   certificate: "Thông tin chứng nhận",
-  experienceUrl: "Liên kết",
+  releaseUrls: "Link phát hành",
 };
 
 type DossierRevision = { id: number; changedAt: string | null; editor: string; details: WorkDetails };

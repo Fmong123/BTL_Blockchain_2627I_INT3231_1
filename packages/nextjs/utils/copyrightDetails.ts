@@ -27,30 +27,47 @@ export function vietnamCalendarToday() {
   }).format(new Date());
 }
 
-export function normalizeExperienceUrl(input: string) {
+export const MAX_RELEASE_URLS = 5;
+
+export function normalizeReleaseUrl(input: string) {
   if (!input) return "";
   try {
     const url = new URL(input);
     if (url.protocol !== "https:" || url.username || url.password || url.port) return;
     const path = url.pathname.split("/").filter(Boolean);
-    if (["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"].includes(url.hostname)) {
+    if (["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"].includes(url.hostname)) {
       let id: string | null | undefined;
       if (url.hostname === "youtu.be" && path.length === 1) id = path[0];
       else if (url.hostname !== "youtu.be" && url.pathname === "/watch") id = url.searchParams.get("v");
       else if (url.hostname !== "youtu.be" && path.length === 2 && ["shorts", "live"].includes(path[0])) id = path[1];
       if (id && /^[A-Za-z0-9_-]{11}$/.test(id)) return "https://www.youtube.com/watch?v=" + id;
     }
+    if (url.hostname === "open.spotify.com") {
+      const parts = /^intl-[a-z]{2}$/i.test(path[0] ?? "") ? path.slice(1) : path;
+      if (
+        parts.length === 2 &&
+        ["track", "album", "episode", "show", "playlist"].includes(parts[0]) &&
+        /^[A-Za-z0-9]{22}$/.test(parts[1])
+      ) {
+        return "https://open.spotify.com/" + parts.join("/");
+      }
+    }
     if (
-      url.hostname === "open.spotify.com" &&
-      path.length === 2 &&
-      ["track", "album", "episode", "show", "playlist"].includes(path[0]) &&
-      /^[A-Za-z0-9]{22}$/.test(path[1])
+      ["soundcloud.com", "www.soundcloud.com"].includes(url.hostname) &&
+      /^\/[a-z0-9_-]+\/[a-z0-9_-]+\/?$/i.test(url.pathname) &&
+      ![...url.searchParams.keys()].some(key => /^(secret[-_]?token|token)$/i.test(key))
     ) {
-      return "https://open.spotify.com/" + path.join("/");
+      return "https://soundcloud.com/" + path.join("/");
     }
   } catch {
     return;
   }
+}
+
+export function releaseUrlLabel(url: string) {
+  if (url.startsWith("https://www.youtube.com/")) return "Mở trên YouTube";
+  if (url.startsWith("https://open.spotify.com/")) return "Nghe trên Spotify";
+  return "Nghe trên SoundCloud";
 }
 
 export const profileSchema = z
@@ -80,30 +97,40 @@ const workDetailsFields = z.strictObject({
     .max(12),
   basis: detail.min(1),
   certificate: detail,
-  experienceUrl: z
-    .string()
-    .trim()
-    .max(500)
-    .transform((value, ctx) => {
-      const canonical = normalizeExperienceUrl(value);
-      if (canonical !== undefined) return canonical;
-      ctx.addIssue({ code: "custom", message: "Dùng liên kết HTTPS hợp lệ của YouTube hoặc Spotify." });
-      return z.NEVER;
-    }),
+  releaseUrls: z.array(z.string().trim().max(500)).max(MAX_RELEASE_URLS).optional(),
+  experienceUrl: z.string().trim().max(500).optional(),
 });
 
-export const workDetailsSchema = workDetailsFields.superRefine((details, ctx) => {
-  const issue = (field: keyof typeof details, message: string) =>
-    ctx.addIssue({ code: "custom", path: [field], message });
-  const today = vietnamCalendarToday();
-  if (!details.creationDate) issue("creationDate", "Nhập ngày hoàn thành / sáng tạo tác phẩm.");
-  if (details.creationDate > today) issue("creationDate", "Ngày sáng tạo không được ở tương lai.");
-  if (details.publicationDate > today) issue("publicationDate", "Ngày công bố không được ở tương lai.");
-  if (details.publicationDate && details.publicationDate < details.creationDate)
-    issue("publicationDate", "Ngày công bố phải từ ngày hoàn thành tác phẩm trở đi.");
-  if (!requiredPartyRoles.every(role => details.parties.some(party => party.role === role)))
-    issue("parties", "Khai đủ người sáng tác và chủ sở hữu quyền; có thể là cùng một người.");
-});
+export const workDetailsSchema = workDetailsFields
+  .superRefine((details, ctx) => {
+    const issue = (field: keyof typeof details, message: string) =>
+      ctx.addIssue({ code: "custom", path: [field], message });
+    const today = vietnamCalendarToday();
+    if (!details.creationDate) issue("creationDate", "Nhập ngày hoàn thành / sáng tạo tác phẩm.");
+    if (details.creationDate > today) issue("creationDate", "Ngày sáng tạo không được ở tương lai.");
+    if (details.publicationDate > today) issue("publicationDate", "Ngày công bố không được ở tương lai.");
+    if (details.publicationDate && details.publicationDate < details.creationDate)
+      issue("publicationDate", "Ngày công bố phải từ ngày hoàn thành tác phẩm trở đi.");
+    if (!requiredPartyRoles.every(role => details.parties.some(party => party.role === role)))
+      issue("parties", "Khai đủ người sáng tác và chủ sở hữu quyền; có thể là cùng một người.");
+  })
+  .transform(({ releaseUrls, experienceUrl, ...details }, ctx) => {
+    const urls = new Set<string>();
+    for (const [index, value] of (releaseUrls ?? (experienceUrl ? [experienceUrl] : [])).entries()) {
+      if (!value) continue;
+      const url = normalizeReleaseUrl(value);
+      if (!url) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["releaseUrls", index],
+          message: `Liên kết ${index + 1} cần là địa chỉ HTTPS trực tiếp của YouTube, Spotify hoặc bài công khai trên SoundCloud.`,
+        });
+        return z.NEVER;
+      }
+      urls.add(url);
+    }
+    return { ...details, releaseUrls: [...urls] };
+  });
 
 export type Profile = z.infer<typeof profileSchema>;
 export type WorkDetails = z.infer<typeof workDetailsSchema>;

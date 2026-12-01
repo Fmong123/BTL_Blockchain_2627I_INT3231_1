@@ -1,8 +1,12 @@
 import type { WorkDetails } from "~~/utils/copyrightDetails";
 
-export function editableWorkDetails<T extends Record<keyof WorkDetails, unknown>>(
+type CoreDetails = Omit<WorkDetails, "releaseUrls">;
+type ReleaseLinks = { releaseUrls?: string[] | null; experienceUrl?: string };
+export type StoredWorkDetails = CoreDetails & ReleaseLinks;
+
+export function editableWorkDetails<T extends Record<keyof CoreDetails, unknown> & ReleaseLinks>(
   details: T,
-): Pick<T, keyof WorkDetails> {
+): Pick<T, keyof CoreDetails> & { releaseUrls: string[] } {
   return {
     category: details.category,
     language: details.language,
@@ -11,6 +15,6 @@ export function editableWorkDetails<T extends Record<keyof WorkDetails, unknown>
     parties: details.parties,
     basis: details.basis,
     certificate: details.certificate,
-    experienceUrl: details.experienceUrl,
+    releaseUrls: details.releaseUrls ?? (details.experienceUrl ? [details.experienceUrl] : []),
   };
 }

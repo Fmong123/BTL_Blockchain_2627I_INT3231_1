@@ -110,7 +110,15 @@ export const POST = endpoint(async request => {
     work[4] !== payload.workType
   )
     throw new ApiError(409, "Thông tin giao dịch khác hồ sơ đã kiểm tra. Hãy đối chiếu tại trang tác phẩm.");
-  const details = { ...payload.details, chainId, contract, fileHash, registrant: wallet, blockHash: receipt.blockHash };
+  const details = {
+    ...payload.details,
+    experienceUrl: payload.details.releaseUrls[0] ?? "",
+    chainId,
+    contract,
+    fileHash,
+    registrant: wallet,
+    blockHash: receipt.blockHash,
+  };
   const completed = await database().transaction(async tx => {
     await tx
       .insert(workDetails)

@@ -1,5 +1,6 @@
 import { boolean, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp } from "drizzle-orm/pg-core";
 import type { Registration, WorkDetails } from "~~/utils/copyrightDetails";
+import type { StoredWorkDetails } from "~~/utils/workDetails";
 
 export const registrationDrafts = pgTable(
   "registration_drafts",
@@ -52,6 +53,7 @@ export const workDetails = pgTable(
     basis: text().notNull(),
     certificate: text().notNull(),
     experienceUrl: text("experience_url").notNull(),
+    releaseUrls: jsonb("release_urls").$type<WorkDetails["releaseUrls"]>(),
   },
   table => [primaryKey({ columns: [table.chainId, table.contract, table.fileHash] })],
 );
@@ -90,7 +92,7 @@ export const workRevisions = pgTable(
     blockHash: text("block_hash").notNull(),
     editor: text().notNull(),
     changedAt: timestamp("changed_at", { withTimezone: true }),
-    details: jsonb().$type<WorkDetails>().notNull(),
+    details: jsonb().$type<StoredWorkDetails>().notNull(),
   },
   table => [
     index("work_revisions_lookup").on(table.chainId, table.contract, table.fileHash, table.blockHash, table.id),

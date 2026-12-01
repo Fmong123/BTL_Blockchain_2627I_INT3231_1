@@ -33,7 +33,10 @@ export const GET = endpoint(async request => {
       )
       .orderBy(desc(id))
       .limit(51);
-    return { history: history.slice(0, 50), hasEarlier: history.length > 50 };
+    return {
+      history: history.slice(0, 50).map(row => ({ ...row, details: editableWorkDetails(row.details) })),
+      hasEarlier: history.length > 50,
+    };
   }
   const [record] = await database()
     .select()
@@ -53,7 +56,7 @@ export const PUT = endpoint(async request => {
   const fields = await jsonBody(request, workDetailsSchema);
   const { registrant, blockHash } = await registration(ids.fileHash);
   if (wallet !== registrant) throw new ApiError(403, "Chỉ ví đăng ký tác phẩm được sửa hồ sơ.");
-  const details = { ...fields, registrant, blockHash };
+  const details = { ...fields, experienceUrl: fields.releaseUrls[0] ?? "", registrant, blockHash };
   await database()
     .insert(workDetails)
     .values({ ...ids, ...details })

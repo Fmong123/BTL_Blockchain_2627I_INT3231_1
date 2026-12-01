@@ -29,6 +29,13 @@
       "when": 1795672399588,
       "tag": "0003_work-revisions",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796112077381,
+      "tag": "0004_release_urls",
+      "breakpoints": true
     }
   ]
 }

@@ -4,6 +4,8 @@
 
 Hỗ trợ ảnh JPG/JPEG, PNG, WebP (20 MiB), PDF (20 MiB), MP3/WAV (100 MiB). File được tính SHA-256 trong trình duyệt; blockchain lưu hash và metadata. Người dùng tự giữ file gốc. Logo, tài liệu, bản vẽ và bản ghi nhạc là các tình huống minh họa; chưa hỗ trợ video.
 
+Hồ sơ tác phẩm có thể lưu tối đa năm link phát hành công khai từ YouTube, Spotify và SoundCloud. Có thể mở link trên trang chi tiết hoặc cập nhật bằng ví đăng ký. Lịch sử hồ sơ ghi nhận các lần đổi link. Hash dùng để đối chiếu tệp đã đăng ký.
+
 ## Phạm vi local và phương án triển khai
 
 Với thời hạn của nhóm hai người, ưu tiên demo local. Có hai mức triển khai để lựa chọn:

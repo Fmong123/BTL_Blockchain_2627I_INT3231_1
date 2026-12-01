@@ -193,7 +193,8 @@ try {
     method: "PUT",
     body: { ...details, parties: [details.parties[0]] },
   });
-  assert.equal((await api(workPath, 200)).data.details.experienceUrl, "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  const youtube = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+  assert.deepEqual((await api(workPath, 200)).data.details.releaseUrls, [youtube]);
   const historyPath = workPath + "&history=1";
   await api(historyPath, 401);
   await api(historyPath, 403, b);
@@ -201,7 +202,19 @@ try {
   const firstHistory = (await api(historyPath, 200, a)).data.history;
   assert.equal(firstHistory.length, 1);
   assert.equal(firstHistory[0].editor, issuerAddress);
-  console.log("PASS: work registration event check, authorization and normalized experience URL");
+  const currentReleaseUrls = [
+    youtube,
+    "https://open.spotify.com/track/0123456789ABCDEFGHIJKL",
+    "https://soundcloud.com/bqs-demo/bai-nhac",
+  ];
+  await api(workPath, 200, { ...a, method: "PUT", body: { ...details, releaseUrls: currentReleaseUrls } });
+  assert.deepEqual((await api(workPath, 200)).data.details.releaseUrls, currentReleaseUrls);
+  const releaseHistory = (await api(historyPath, 200, a)).data.history;
+  assert.deepEqual(
+    releaseHistory.map((item: { details: { releaseUrls: string[] } }) => item.details.releaseUrls),
+    [currentReleaseUrls, [youtube]],
+  );
+  console.log("PASS: work dossier authorization, release URLs and revision history");
 
   const registrationHash = ("0x" + randomBytes(32).toString("hex")) as `0x${string}`;
   const registrationBody = {
@@ -223,8 +236,14 @@ try {
   await api("registration", 400, { ...a, method: "PUT", body: { ...registrationBody, rightsConfirmed: false } });
   await api("registration", 409, { ...a, method: "PUT", body: { ...registrationBody, fileHash } });
   await api("registration", 200, { ...a, method: "PUT", body: registrationBody });
-  // A pending draft created before migration 0002 can still be completed without an ID.
-  await db.query("UPDATE registration_drafts SET preparation_id = 'legacy' WHERE file_hash = $1", [registrationHash]);
+  // Drafts can predate both preparation IDs and the release URL array.
+  await db.query(
+    `UPDATE registration_drafts
+     SET preparation_id = 'legacy',
+         payload = jsonb_set(payload, '{details}', ((payload->'details') - 'releaseUrls'::text) || $2::jsonb)
+     WHERE file_hash = $1`,
+    [registrationHash, JSON.stringify({ experienceUrl: youtube })],
+  );
   assert.equal((await api("work?hash=" + registrationHash, 200)).data.details, null);
   assert.equal(
     (await db.query("SELECT count(*) FROM registration_drafts WHERE file_hash = $1", [registrationHash])).rows[0].count,
@@ -252,6 +271,7 @@ try {
   await api("registration", 409, { ...a, method: "POST", body: { fileHash: mismatchHash, txHash: mismatchTx } });
   const completed = (await api("registration", 200, { ...a, method: "POST", body: completion })).data;
   assert.equal(completed.details.basis, registrationBody.details.basis);
+  assert.deepEqual(completed.details.releaseUrls, [youtube]);
   assert.equal(completed.fileHash, registrationHash);
   assert.equal(
     (await api("registration", 200, { ...a, method: "POST", body: completion })).data.details.blockHash,
@@ -404,13 +424,18 @@ try {
     (await api(first.path, 200, { ...b, method: "POST", body: { signature } })).data.terms.acceptedAt,
     accepted.acceptedAt,
   );
-  await api(workPath, 200, { ...a, method: "PUT", body: { ...details, basis: "Cập nhật hồ sơ sau khi ký" } });
+  await api(workPath, 200, {
+    ...a,
+    method: "PUT",
+    body: { ...details, releaseUrls: currentReleaseUrls, basis: "Cập nhật hồ sơ sau khi ký" },
+  });
   assert.deepEqual((await api(first.path, 200)).data.terms, accepted);
   const history = (await api(historyPath, 200, a)).data.history;
   assert.deepEqual(
     history.map((row: { details: { basis: string } }) => row.details.basis),
-    ["Cập nhật hồ sơ sau khi ký", details.basis],
+    ["Cập nhật hồ sơ sau khi ký", details.basis, details.basis],
   );
+  assert.deepEqual(history[0].details.releaseUrls, currentReleaseUrls);
   await api(evidencePath, 401);
   const evidence = (await api(evidencePath, 200, b)).data;
   assert.equal(evidence.grant.blockHash, grantReceipt.blockHash);
