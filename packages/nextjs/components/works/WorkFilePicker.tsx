@@ -24,14 +24,15 @@ type WorkFilePickerProps = {
 
 export function WorkFilePicker({ value, disabled, onChange, onBusyChange }: WorkFilePickerProps) {
   const [isHashing, setIsHashing] = useState(false);
+  const [progress, setProgress] = useState(0);
   const [error, setError] = useState("");
   const [previewUrl, setPreviewUrl] = useState("");
   const [previewError, setPreviewError] = useState(false);
-  const requestId = useRef(0);
+  const request = useRef<AbortController | null>(null);
 
   useEffect(() => {
     return () => {
-      requestId.current += 1;
+      request.current?.abort();
     };
   }, []);
 
@@ -49,23 +50,30 @@ export function WorkFilePicker({ value, disabled, onChange, onBusyChange }: Work
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
     const file = input.files?.[0];
-    const currentRequest = ++requestId.current;
+    request.current?.abort();
+    const current = new AbortController();
+    request.current = current;
     onChange(undefined);
     setError("");
-    if (!file) return;
+    if (!file) {
+      setIsHashing(false);
+      onBusyChange(false);
+      return;
+    }
     try {
       const workType = validateWorkFile(file);
+      setProgress(0);
       setIsHashing(true);
       onBusyChange(true);
-      const fileHash = await hashFile(file);
-      if (requestId.current === currentRequest) onChange({ file, fileHash, workType });
+      const fileHash = await hashFile(file, { signal: current.signal, onProgress: setProgress });
+      if (!current.signal.aborted) onChange({ file, fileHash, workType });
     } catch (err) {
-      if (requestId.current === currentRequest) {
+      if (!current.signal.aborted) {
         input.value = "";
         setError(err instanceof Error ? err.message : "Không đọc được file. Hãy chọn lại.");
       }
     } finally {
-      if (requestId.current === currentRequest) {
+      if (!current.signal.aborted) {
         setIsHashing(false);
         onBusyChange(false);
       }
@@ -95,7 +103,7 @@ export function WorkFilePicker({ value, disabled, onChange, onBusyChange }: Work
       {isHashing && (
         <p role="status" className="flex items-center gap-2">
           <span className="loading loading-spinner loading-sm" aria-hidden="true" />
-          Đang đọc file và tính dấu vân tay số…
+          Đang đọc file và tính SHA-256… {progress}%
         </p>
       )}
       {error && (

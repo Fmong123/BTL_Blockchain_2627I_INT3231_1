@@ -2,7 +2,7 @@
 
 Đồ án blockchain cho nhóm hai người, phát triển từ **Scaffold-ETH 2** và demo đăng ký/xác minh hiện có. Luồng nghiệp vụ: **đăng ký → xác minh → cấp giấy phép có hạn → kiểm tra → thu hồi hoặc cấp lại**.
 
-Hỗ trợ ảnh JPG/JPEG, PNG, WebP (20 MiB), PDF (20 MiB), MP3/WAV (100 MiB). File được tính SHA-256 trong trình duyệt; blockchain lưu hash và metadata. Người dùng tự giữ file gốc. Logo, tài liệu, bản vẽ và bản ghi nhạc là các tình huống minh họa; chưa hỗ trợ video.
+Hỗ trợ ảnh JPG/JPEG, PNG, WebP (20 MiB), PDF (20 MiB), MP3/WAV (100 MiB). Trình duyệt tính SHA-256 theo từng phần của tệp. Blockchain lưu hash và metadata. Người dùng giữ tệp gốc.
 
 Hồ sơ tác phẩm có thể lưu tối đa năm link phát hành công khai từ YouTube, Spotify và SoundCloud. Có thể mở link trên trang chi tiết hoặc cập nhật bằng ví đăng ký. Lịch sử hồ sơ ghi nhận các lần đổi link. Hash dùng để đối chiếu tệp đã đăng ký.
 
@@ -128,7 +128,7 @@ Chạy `yarn test:copyright` trên app, Hardhat và PostgreSQL local dành riên
 - Nếu RPC/contract không đọc được, kiểm tra cổng 8545, node và deploy, rồi thử lại/tải lại trang. Không thay dữ liệu blockchain lỗi bằng dữ liệu mẫu trong UI.
 - Sai nonce sau reset node: xóa dữ liệu hoạt động/nonce của tài khoản thử nghiệm local trong ví hoặc dùng tài khoản thử nghiệm mới.
 - Sai mạng, hủy ký hoặc thiếu ETH: chỉnh mạng/kết nối, thử lại hoặc nhận ETH local từ faucet.
-- Không phát được WAV có thể do codec trình duyệt; vẫn có thể băm nếu file hợp lệ. Ứng dụng đọc toàn bộ file vào RAM; không có phần trăm tiến độ giả.
+- Không phát được WAV có thể do codec trình duyệt. Vẫn có thể băm nếu file hợp lệ. Thanh trạng thái băm hiển thị tỷ lệ byte đã xử lý.
 - Khi giao dịch thành công nhưng refresh lỗi, giữ mã giao dịch và tải lại dữ liệu; không gửi lại chỉ vì chưa thấy danh sách mới.
 
 ## Mã nguồn mở và giới hạn

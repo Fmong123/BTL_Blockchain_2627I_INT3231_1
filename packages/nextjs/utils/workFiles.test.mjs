@@ -42,6 +42,23 @@ test("Empty, unsupported and mismatched files are rejected; missing/generic MIME
   assert.equal(validateWorkFile({ name: "file.pdf", type: "application/octet-stream", size: 1 }), WorkType.Document);
 });
 
+test("Large files use multiple SHA-256 updates and report progress without reading the full file at once", async () => {
+  const bytes = new Uint8Array(9 * MB + 29).fill(78);
+  const file = new File([bytes], "large.wav");
+  file.arrayBuffer = () => assert.fail("Full file read");
+  const progress = [];
+  assert.equal(
+    await hashFile(file, { onProgress: value => progress.push(value) }),
+    `0x${createHash("sha256").update(bytes).digest("hex")}`,
+  );
+  assert.ok(progress.length > 1);
+  assert.equal(progress.at(-1), 100);
+  const controller = new AbortController();
+  await assert.rejects(hashFile(file, { signal: controller.signal, onProgress: () => controller.abort() }), {
+    name: "AbortError",
+  });
+});
+
 test("Hash lookup normalizes whitespace/case/prefix and rejects malformed values", () => {
   const hex = "AB".repeat(32);
   assert.equal(parseFileHash(`  0X${hex}  `), `0x${hex.toLowerCase()}`);
