@@ -8,12 +8,19 @@ import { requireWallet } from "~~/services/copyright/auth";
 import { chainId, client, registryAddress } from "~~/services/copyright/chain";
 import { ApiError, endpoint, jsonBody } from "~~/services/copyright/http";
 import { hashSchema, preparationIdSchema, registrationSchema } from "~~/utils/copyrightDetails";
+import { VIDEO_UNAVAILABLE, WorkType } from "~~/utils/workFiles";
 
 export const PUT = endpoint(async request => {
   const wallet = await requireWallet(request);
   const payload = await jsonBody(request, registrationSchema);
   const contract = registryAddress();
   if ((await client.getChainId()) !== chainId) throw new ApiError(503, "RPC không khớp mạng đăng ký.");
+  if (payload.workType === WorkType.Video) {
+    const supportsVideo = await client
+      .readContract({ address: contract, abi: copyrightAbi, functionName: "SUPPORTS_VIDEO" })
+      .catch(() => false);
+    if (!supportsVideo) throw new ApiError(409, VIDEO_UNAVAILABLE);
+  }
   const work = await client.readContract({
     address: contract,
     abi: copyrightAbi,

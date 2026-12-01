@@ -9,6 +9,7 @@ import { WorkHash } from "~~/components/works/WorkHash";
 import { WorkSharePanel } from "~~/components/works/WorkSharePanel";
 import { copyrightChain } from "~~/copyright.config";
 import { useDeployedContractInfo, useScaffoldReadContract } from "~~/hooks/scaffold-eth";
+import { isWorkType } from "~~/utils/workFiles";
 
 export function WorkRecord({ fileHash, headingLevel = 2 }: { fileHash: `0x${string}`; headingLevel?: 1 | 2 }) {
   const Heading = headingLevel === 1 ? "h1" : "h2";
@@ -53,7 +54,7 @@ export function WorkRecord({ fileHash, headingLevel = 2 }: { fileHash: `0x${stri
       </div>
     );
   const workType = work[4];
-  if (workType !== 0 && workType !== 1 && workType !== 2)
+  if (!isWorkType(workType))
     return (
       <div role="alert" className="alert alert-error">
         <Heading>Loại tác phẩm không được hỗ trợ</Heading>

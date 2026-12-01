@@ -25,6 +25,7 @@ import { WorkFilePicker } from "~~/components/works/WorkFilePicker";
 import { copyrightChain, copyrightDeployment, localCopyrightChain, transactionUrl } from "~~/copyright.config";
 import { useDeployedContractInfo, useScaffoldReadContract, useScaffoldWriteContract } from "~~/hooks/scaffold-eth";
 import { hashSchema, preparationIdSchema, registrationSchema, workDetailsSchema } from "~~/utils/copyrightDetails";
+import type { WorkDetails } from "~~/utils/copyrightDetails";
 import { DraftEntry, readDraft, saveDraft } from "~~/utils/registrationDraft";
 import { submitRegistration } from "~~/utils/registrationFlow";
 import {
@@ -34,9 +35,15 @@ import {
   saveRegistrationRecovery,
 } from "~~/utils/registrationRecovery";
 import { getParsedError } from "~~/utils/scaffold-eth";
-import { SelectedWorkFile, getWorkMetadataError } from "~~/utils/workFiles";
+import { SelectedWorkFile, VIDEO_UNAVAILABLE, WorkType, getWorkMetadataError } from "~~/utils/workFiles";
 
 type RegistrationResult = PendingRegistration & { saved: boolean };
+const categoriesByFileType = {
+  [WorkType.Image]: "Logo / thiết kế",
+  [WorkType.Audio]: "Bản ghi",
+  [WorkType.Document]: "Tài liệu",
+  [WorkType.Video]: "Video / MV",
+} satisfies Record<WorkType, WorkDetails["category"]>;
 
 export function RegisterWorkForm() {
   const { address, chainId } = useAccount();
@@ -129,6 +136,12 @@ function RegisterWorkForAccount() {
     chainId: copyrightChain.id,
     query: { retry: false },
   });
+  const videoSupport = useScaffoldReadContract({
+    contractName: "WorkRegistry",
+    functionName: "SUPPORTS_VIDEO",
+    chainId: copyrightChain.id,
+    query: { enabled: step === 1 && Boolean(contract), retry: false },
+  });
   const { writeContractAsync, isPending, isMining } = useScaffoldWriteContract({
     contractName: "WorkRegistry",
     chainId: copyrightChain.id,
@@ -158,7 +171,7 @@ function RegisterWorkForAccount() {
       setDescription("");
       setDetails({
         ...emptyWorkDetails(),
-        category: value.workType === 0 ? "Logo / thiết kế" : value.workType === 1 ? "Bản ghi" : "Tài liệu",
+        category: categoriesByFileType[value.workType],
       });
     }
   }
@@ -356,7 +369,11 @@ function RegisterWorkForAccount() {
                 onChange={handleSelection}
                 onBusyChange={setIsHashing}
                 disabled={busy || !isConnected || chainId !== copyrightChain.id}
+                allowVideo={videoSupport.data === true}
               />
+              {contract && videoSupport.isFetched && videoSupport.data !== true && (
+                <p className="bqs-help">{VIDEO_UNAVAILABLE}</p>
+              )}
               {resumeDraft && (
                 <Notice title="Có bản nháp trên trình duyệt">
                   <p className="m-0">Chọn lại tệp {resumeDraft.fileName} để đối chiếu hash và tiếp tục.</p>

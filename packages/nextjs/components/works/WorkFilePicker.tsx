@@ -8,6 +8,7 @@ import { WorkHash } from "~~/components/works/WorkHash";
 import { hashFile } from "~~/utils/hashFile";
 import {
   SelectedWorkFile,
+  VIDEO_UNAVAILABLE,
   WORK_FILE_ACCEPT,
   WORK_TYPE_LABELS,
   WorkType,
@@ -18,11 +19,12 @@ import {
 type WorkFilePickerProps = {
   value?: SelectedWorkFile;
   disabled?: boolean;
+  allowVideo?: boolean;
   onChange: (selection: SelectedWorkFile | undefined) => void;
   onBusyChange: (busy: boolean) => void;
 };
 
-export function WorkFilePicker({ value, disabled, onChange, onBusyChange }: WorkFilePickerProps) {
+export function WorkFilePicker({ value, disabled, allowVideo = true, onChange, onBusyChange }: WorkFilePickerProps) {
   const [isHashing, setIsHashing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState("");
@@ -62,6 +64,7 @@ export function WorkFilePicker({ value, disabled, onChange, onBusyChange }: Work
     }
     try {
       const workType = validateWorkFile(file);
+      if (workType === WorkType.Video && !allowVideo) throw new Error(VIDEO_UNAVAILABLE);
       setProgress(0);
       setIsHashing(true);
       onBusyChange(true);
@@ -89,7 +92,7 @@ export function WorkFilePicker({ value, disabled, onChange, onBusyChange }: Work
         <input
           id="work-file"
           type="file"
-          accept={WORK_FILE_ACCEPT}
+          accept={allowVideo ? WORK_FILE_ACCEPT + ",.mp4" : WORK_FILE_ACCEPT}
           className="file-input file-input-bordered w-full"
           onChange={handleFileChange}
           disabled={disabled || isHashing}
@@ -97,7 +100,8 @@ export function WorkFilePicker({ value, disabled, onChange, onBusyChange }: Work
           aria-invalid={Boolean(error)}
         />
         <p id="work-file-help" className="mt-2 text-sm text-base-content/70">
-          JPG, PNG, WebP, PDF: tối đa 20 MB · MP3, WAV: tối đa 100 MB. File được xử lý trên thiết bị của bạn.
+          JPG, PNG, WebP, PDF: tối đa 20 MB · MP3, WAV: tối đa 100 MB
+          {allowVideo && " · MP4: tối đa 500 MB"}. File được xử lý trên thiết bị của bạn.
         </p>
       </div>
       {isHashing && (

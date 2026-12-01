@@ -82,7 +82,7 @@ export const profileSchema = z
   })
   .refine(p => p.kind !== "organization" || p.authority.length > 0, { message: "Cần nhập căn cứ đại diện." });
 
-export const categories = ["Logo / thiết kế", "Tài liệu", "Sáng tác âm nhạc", "Bản ghi", "Khác"] as const;
+export const categories = ["Logo / thiết kế", "Tài liệu", "Sáng tác âm nhạc", "Bản ghi", "Video / MV", "Khác"] as const;
 const requiredPartyRoles = ["Người sáng tác", "Chủ sở hữu quyền"] as const;
 export const partyRoles = [...requiredPartyRoles, "Đại diện / quản lý"] as const;
 
@@ -147,7 +147,7 @@ export const registrationSchema = z.strictObject({
     .trim()
     .min(1, "Nhập tóm tắt nội dung tác phẩm.")
     .refine(value => new TextEncoder().encode(value).length <= 2048, "Tóm tắt quá dài."),
-  workType: z.union([z.literal(0), z.literal(1), z.literal(2)]),
+  workType: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
   details: workDetailsSchema,
   rightsConfirmed: z.literal(true, { error: "Cần xác nhận thẩm quyền và trách nhiệm kê khai." }),
   publicConfirmed: z.literal(true, { error: "Cần xác nhận phạm vi công khai thông tin." }),

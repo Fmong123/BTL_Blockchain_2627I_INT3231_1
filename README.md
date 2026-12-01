@@ -2,7 +2,7 @@
 
 Đồ án blockchain cho nhóm hai người, phát triển từ **Scaffold-ETH 2** và demo đăng ký/xác minh hiện có. Luồng nghiệp vụ: **đăng ký → xác minh → cấp giấy phép có hạn → kiểm tra → thu hồi hoặc cấp lại**.
 
-Hỗ trợ ảnh JPG/JPEG, PNG, WebP (20 MiB), PDF (20 MiB), MP3/WAV (100 MiB). Trình duyệt tính SHA-256 theo từng phần của tệp. Blockchain lưu hash và metadata. Người dùng giữ tệp gốc.
+Hỗ trợ ảnh JPG/JPEG, PNG, WebP (20 MiB), PDF (20 MiB), MP3/WAV (100 MiB) và MP4 (500 MiB trên WorkRegistry có hỗ trợ video). Trình duyệt tính SHA-256 theo từng phần của tệp. Blockchain lưu hash và metadata. Người dùng giữ tệp gốc.
 
 Hồ sơ tác phẩm có thể lưu tối đa năm link phát hành công khai từ YouTube, Spotify và SoundCloud. Có thể mở link trên trang chi tiết hoặc cập nhật bằng ví đăng ký. Lịch sử hồ sơ ghi nhận các lần đổi link. Hash dùng để đối chiếu tệp đã đăng ký.
 
@@ -129,6 +129,7 @@ Chạy `yarn test:copyright` trên app, Hardhat và PostgreSQL local dành riên
 - Sai nonce sau reset node: xóa dữ liệu hoạt động/nonce của tài khoản thử nghiệm local trong ví hoặc dùng tài khoản thử nghiệm mới.
 - Sai mạng, hủy ký hoặc thiếu ETH: chỉnh mạng/kết nối, thử lại hoặc nhận ETH local từ faucet.
 - Không phát được WAV có thể do codec trình duyệt. Vẫn có thể băm nếu file hợp lệ. Thanh trạng thái băm hiển thị tỷ lệ byte đã xử lý.
+- WorkRegistry đời trước vẫn xử lý ảnh, âm thanh và PDF. Để thử MP4 mà vẫn giữ dữ liệu demo hiện tại, triển khai WorkRegistry mới trên một node Hardhat riêng.
 - Khi giao dịch thành công nhưng refresh lỗi, giữ mã giao dịch và tải lại dữ liệu; không gửi lại chỉ vì chưa thấy danh sách mới.
 
 ## Mã nguồn mở và giới hạn
