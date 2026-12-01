@@ -20,7 +20,7 @@ async function checkDatabase() {
     await database().execute(sql`
       select challenges.nonce, profiles.wallet, drafts.preparation_id,
              works.block_hash, works.release_urls, terms.signed_message, revisions.details,
-             collections.id, versions.group_id, credits.message
+             collections.id, versions.group_id, credits.message, seals.salt, origins.proposal_signature
       from siwe_challenges as challenges
       cross join wallet_profiles as profiles
       cross join registration_drafts as drafts
@@ -30,6 +30,8 @@ async function checkDatabase() {
       cross join work_groups as collections
       cross join work_group_versions as versions
       cross join work_credits as credits
+      cross join work_draft_seals as seals
+      cross join work_origins as origins
       limit 0
     `);
     return "ready";

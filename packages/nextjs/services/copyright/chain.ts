@@ -46,6 +46,8 @@ export async function registration(fileHash: Address) {
     blockHash: event.blockHash,
     blockNumber: event.blockNumber,
     transactionHash: event.transactionHash,
+    transactionIndex: event.transactionIndex,
+    logIndex: event.logIndex,
   };
 }
 

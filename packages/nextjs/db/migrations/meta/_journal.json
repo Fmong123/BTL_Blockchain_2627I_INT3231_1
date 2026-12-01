@@ -43,6 +43,13 @@
       "when": 1796140680507,
       "tag": "0005_work_collaboration",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796144823053,
+      "tag": "0006_draft_seals_and_origins",
+      "breakpoints": true
     }
   ]
 }

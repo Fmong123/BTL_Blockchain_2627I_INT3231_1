@@ -168,3 +168,52 @@ export const workCredits = pgTable(
     index("work_credits_inbox").on(table.chainId, table.contract, table.recipient, table.createdAt),
   ],
 );
+
+export const workDraftSeals = pgTable(
+  "work_draft_seals",
+  {
+    chainId: integer("chain_id").notNull(),
+    contract: text().notNull(),
+    fileHash: text("file_hash").notNull(),
+    blockHash: text("block_hash").notNull(),
+    wallet: text().notNull(),
+    salt: text().notNull(),
+    transactionHash: text("transaction_hash").notNull(),
+    sealBlockHash: text("seal_block_hash").notNull(),
+  },
+  table => [primaryKey({ columns: [table.chainId, table.contract, table.fileHash, table.blockHash] })],
+);
+
+export const workOrigins = pgTable(
+  "work_origins",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    chainId: integer("chain_id").notNull(),
+    contract: text().notNull(),
+    sourceHash: text("source_hash").notNull(),
+    sourceBlock: text("source_block").notNull(),
+    sourceWallet: text("source_wallet").notNull(),
+    sourceTitle: text("source_title").notNull(),
+    targetHash: text("target_hash").notNull(),
+    targetBlock: text("target_block").notNull(),
+    targetWallet: text("target_wallet").notNull(),
+    targetTitle: text("target_title").notNull(),
+    kind: text().notNull(),
+    message: text().notNull(),
+    proposalSignature: text("proposal_signature").notNull(),
+    approvalSignature: text("approval_signature"),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  table => [
+    uniqueIndex("work_origins_pair").on(
+      table.chainId,
+      table.contract,
+      table.targetHash,
+      table.targetBlock,
+      table.sourceHash,
+      table.sourceBlock,
+    ),
+    index("work_origins_source").on(table.chainId, table.contract, table.sourceHash),
+  ],
+);
