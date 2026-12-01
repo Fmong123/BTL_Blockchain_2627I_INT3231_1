@@ -312,6 +312,13 @@ function RegisterWorkForAccount() {
         backHref="/works"
         backLabel="Tác phẩm"
       />
+      {!result && step === 1 && (
+        <div className="mb-4">
+          <Link className="btn btn-outline btn-sm" href="/works/seals">
+            Niêm phong bản nháp trước khi công bố
+          </Link>
+        </div>
+      )}
       <div className="bqs-registration-layout">
         <div className="bqs-registration-main min-w-0">
           <ol ref={stepsRef} tabIndex={-1} className="bqs-process-steps" aria-label="Tiến trình đăng ký">

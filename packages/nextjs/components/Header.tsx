@@ -25,6 +25,7 @@ export const HeaderMenuLinks = () => {
         (isDetail ||
           pathname === "/" ||
           pathname === "/works/register" ||
+          pathname === "/works/seals" ||
           pathname.startsWith("/works/groups/") ||
           pathname.startsWith("/licenses/")));
     return (
