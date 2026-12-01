@@ -5,10 +5,12 @@ import { Address } from "@scaffold-ui/components";
 import { zeroAddress } from "viem";
 import { WorkDetailsPanel } from "~~/components/copyright/WorkDetailsPanel";
 import { WorkLicenses } from "~~/components/licenses/WorkLicenses";
+import { WorkDraftSeal } from "~~/components/works/DraftSeals";
 import { WORK_CATEGORIES, WorkArt } from "~~/components/works/WorkArt";
 import { WorkCreditsPanel } from "~~/components/works/WorkCredits";
 import { WorkGroupPanel } from "~~/components/works/WorkGroups";
 import { WorkHash } from "~~/components/works/WorkHash";
+import { WorkOriginPanel } from "~~/components/works/WorkOrigins";
 import { WorkSharePanel } from "~~/components/works/WorkSharePanel";
 import { copyrightChain } from "~~/copyright.config";
 import { useDeployedContractInfo, useScaffoldReadContract } from "~~/hooks/scaffold-eth";
@@ -98,6 +100,8 @@ export function WorkRecord({ fileHash, headingLevel = 2 }: { fileHash: `0x${stri
       <WorkSharePanel fileHash={fileHash} />
       <WorkGroupPanel key={`group:${fileHash}`} fileHash={fileHash} title={work[2]} registrant={work[0]} />
       <WorkDetailsPanel key={fileHash} fileHash={fileHash} registrant={work[0]} />
+      <WorkDraftSeal key={`seal:${fileHash}`} fileHash={fileHash} registrant={work[0]} />
+      <WorkOriginPanel key={`origins:${fileHash}`} hash={fileHash} registrant={work[0]} />
       <WorkCreditsPanel key={`credits:${fileHash}`} fileHash={fileHash} registrant={work[0]} />
       <div ref={licenseSection} id="giay-phep" className="scroll-mt-24">
         <WorkLicenses fileHash={fileHash} registrant={work[0]} />

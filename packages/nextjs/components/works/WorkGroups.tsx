@@ -11,6 +11,7 @@ import { InfoSection } from "~~/components/copyright/InfoSection";
 import { Notice } from "~~/components/copyright/Notice";
 import { WalletSession, copyrightApi, useWalletSession } from "~~/components/copyright/WalletSession";
 import { ReleaseLinks } from "~~/components/copyright/WorkDetailsFields";
+import { WorkOriginPanel } from "~~/components/works/WorkOrigins";
 import { ShareLinkPanel } from "~~/components/works/WorkSharePanel";
 import { useRegisteredWorks } from "~~/hooks/works/useRegisteredWorks";
 import { verificationPath, workGroupPath } from "~~/utils/shareLinks";
@@ -168,6 +169,7 @@ export function WorkGroupScreen({ id }: { id: string }) {
               </li>
             ))}
           </ul>
+          <WorkOriginPanel key={id} group={id} />
           <ShareLinkPanel
             path={workGroupPath(id)}
             title="Chia sẻ QR hồ sơ phiên bản"
