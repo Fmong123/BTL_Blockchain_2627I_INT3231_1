@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { SubmitEvent } from "react";
 import Link from "next/link";
+import { useWatchBalance } from "@scaffold-ui/hooks";
 import { useQueryClient } from "@tanstack/react-query";
 import { zeroAddress } from "viem";
 import { useAccount } from "wagmi";
@@ -19,8 +20,9 @@ import { LegalContext } from "~~/components/copyright/LegalContext";
 import { Notice } from "~~/components/copyright/Notice";
 import { WalletSession, copyrightApi, useWalletSession } from "~~/components/copyright/WalletSession";
 import { WorkDetailsFields, WorkDetailsSummary, emptyWorkDetails } from "~~/components/copyright/WorkDetailsFields";
+import { FaucetButton } from "~~/components/scaffold-eth";
 import { WorkFilePicker } from "~~/components/works/WorkFilePicker";
-import { copyrightChain, copyrightDeployment, transactionUrl } from "~~/copyright.config";
+import { copyrightChain, copyrightDeployment, localCopyrightChain, transactionUrl } from "~~/copyright.config";
 import { useDeployedContractInfo, useScaffoldReadContract, useScaffoldWriteContract } from "~~/hooks/scaffold-eth";
 import { hashSchema, preparationIdSchema, registrationSchema, workDetailsSchema } from "~~/utils/copyrightDetails";
 import { DraftEntry, readDraft, saveDraft } from "~~/utils/registrationDraft";
@@ -49,7 +51,7 @@ function RegisterWorkForAccount() {
       active.current = false;
     };
   }, []);
-  const { isConnected, chainId } = useAccount();
+  const { address, isConnected, chainId } = useAccount();
   const { signedIn, wallet } = useWalletSession();
   const queryClient = useQueryClient();
   const [step, setStep] = useState(1);
@@ -73,6 +75,12 @@ function RegisterWorkForAccount() {
   const [result, setResult] = useState<RegistrationResult>();
   const [recoveries, setRecoveries] = useState<PendingRegistration[]>([]);
   const [resumeDraft, setResumeDraft] = useState<DraftEntry>();
+  const localWallet = chainId === localCopyrightChain.id && chainId === copyrightChain.id;
+  const { data: localBalance } = useWatchBalance({
+    address: localWallet && step === 3 ? address : undefined,
+    chain: copyrightChain,
+  });
+  const needsLocalEth = localWallet && localBalance?.value === 0n;
   const storageKey = `bqs-registration:${copyrightChain.id}:${copyrightDeployment?.address.toLowerCase()}:${wallet}`;
   const editKey = storageKey + ":editing";
   const canSaveDraft = Boolean(wallet && copyrightDeployment && chainId === copyrightChain.id);
@@ -202,7 +210,7 @@ function RegisterWorkForAccount() {
     }
   }
   async function register() {
-    if (!selection || busy || result) return;
+    if (!selection || busy || result || needsLocalEth) return;
     setError("");
     const checked = registrationSchema.safeParse(payload());
     if (!checked.success) {
@@ -518,6 +526,12 @@ function RegisterWorkForAccount() {
                   Đăng nhập bằng chữ ký thông điệp không mất gas. Giao dịch ghi blockchain ở bước sau có phí mạng.
                 </p>
                 <WalletSession />
+                {needsLocalEth && (
+                  <Notice tone="warning" role="status" title="Ví cần ETH thử nghiệm" className="mt-3">
+                    <p className="mb-2">Nhận ETH thử nghiệm để trả phí ghi tác phẩm trên mạng Hardhat.</p>
+                    <FaucetButton showLabel />
+                  </Notice>
+                )}
               </div>
               <div className="bqs-form-actions mt-5">
                 <button
@@ -543,6 +557,7 @@ function RegisterWorkForAccount() {
                     busy ||
                     !rightsConfirmed ||
                     !publicConfirmed ||
+                    needsLocalEth ||
                     pause.data !== false ||
                     isRegistered
                   }

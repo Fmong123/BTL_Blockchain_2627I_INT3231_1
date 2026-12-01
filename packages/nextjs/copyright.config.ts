@@ -3,7 +3,11 @@ import { parseCopyrightNetwork, parseTestnetDeployment, selectRegistryDeclaratio
 import { hardhat, sepolia } from "viem/chains";
 
 const network = parseCopyrightNetwork(process.env.NEXT_PUBLIC_COPYRIGHT_NETWORK);
-export const copyrightChain = network === "sepolia" ? sepolia : hardhat;
+const localRpcUrl = network === "hardhat" ? process.env.NEXT_PUBLIC_COPYRIGHT_RPC_URL : undefined;
+export const localCopyrightChain = localRpcUrl
+  ? { ...hardhat, rpcUrls: { default: { http: [localRpcUrl] } } }
+  : hardhat;
+export const copyrightChain = network === "sepolia" ? sepolia : localCopyrightChain;
 export const testnetDeployment = parseTestnetDeployment(
   process.env.NEXT_PUBLIC_WORK_REGISTRY_ADDRESS,
   process.env.NEXT_PUBLIC_WORK_REGISTRY_DEPLOYMENT_BLOCK,
