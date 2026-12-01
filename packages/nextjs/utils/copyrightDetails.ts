@@ -12,7 +12,20 @@ export type Address = `0x${string}`;
 export const preparationIdSchema = z.union([hashSchema, z.literal("legacy")]);
 const short = z.string().trim().max(120);
 const detail = z.string().trim().max(500);
-const optionalDate = z.union([z.literal(""), z.iso.date()]);
+const isoDate = z.iso.date();
+const optionalDate = (label: string) =>
+  z.string().refine(value => value === "" || isoDate.safeParse(value).success, {
+    error: `${label} không hợp lệ. Nhập theo định dạng dd/mm/yyyy.`,
+  });
+
+export function vietnamCalendarToday() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
 
 export function normalizeExperienceUrl(input: string) {
   if (!input) return "";
@@ -59,8 +72,8 @@ export const partyRoles = [...requiredPartyRoles, "Đại diện / quản lý"] 
 const workDetailsFields = z.strictObject({
   category: z.enum(categories),
   language: z.string().trim().max(40),
-  creationDate: optionalDate,
-  publicationDate: optionalDate,
+  creationDate: optionalDate("Ngày hoàn thành / sáng tạo"),
+  publicationDate: optionalDate("Ngày công bố"),
   parties: z
     .array(z.strictObject({ name: short.min(1), role: z.enum(partyRoles) }))
     .min(1)
@@ -82,12 +95,7 @@ const workDetailsFields = z.strictObject({
 export const workDetailsSchema = workDetailsFields.superRefine((details, ctx) => {
   const issue = (field: keyof typeof details, message: string) =>
     ctx.addIssue({ code: "custom", path: [field], message });
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Ho_Chi_Minh",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+  const today = vietnamCalendarToday();
   if (!details.creationDate) issue("creationDate", "Nhập ngày hoàn thành / sáng tạo tác phẩm.");
   if (details.creationDate > today) issue("creationDate", "Ngày sáng tạo không được ở tương lai.");
   if (details.publicationDate > today) issue("publicationDate", "Ngày công bố không được ở tương lai.");

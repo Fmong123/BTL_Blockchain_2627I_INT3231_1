@@ -1,8 +1,83 @@
 "use client";
 
-import { PlusIcon, TrashIcon } from "@heroicons/react/24/outline";
-import { categories, partyRoles } from "~~/utils/copyrightDetails";
+import { useId, useRef } from "react";
+import { CalendarDaysIcon, PlusIcon, TrashIcon } from "@heroicons/react/24/outline";
+import { categories, partyRoles, vietnamCalendarToday } from "~~/utils/copyrightDetails";
 import type { WorkDetails } from "~~/utils/copyrightDetails";
+
+function WorkDateField({
+  label,
+  value,
+  min,
+  max,
+  required,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  min?: string;
+  max: string;
+  required?: boolean;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const isoPattern = /^(\d{4})-(\d{2})-(\d{2})$/;
+  const earliest = min && isoPattern.test(min) ? min : undefined;
+  const pickerValue = isoPattern.test(value) && value <= max && (!earliest || value >= earliest) ? value : "";
+
+  return (
+    <div>
+      <label className="label" htmlFor={id}>
+        {label}{" "}
+        {required ? <span className="text-error">*</span> : <span className="bqs-optional">(nếu đã công bố)</span>}
+      </label>
+      <div className="relative">
+        <input
+          id={id}
+          ref={input}
+          className="input input-bordered w-full pr-14"
+          required={required}
+          autoComplete="off"
+          placeholder="dd/mm/yyyy"
+          maxLength={10}
+          value={value.replace(isoPattern, "$3/$2/$1")}
+          onChange={event => onChange(event.target.value.replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, "$3-$2-$1"))}
+        />
+        <input
+          ref={picker}
+          aria-hidden="true"
+          tabIndex={-1}
+          type="date"
+          className="pointer-events-none absolute inset-0 size-full opacity-0"
+          min={earliest}
+          max={max}
+          value={pickerValue}
+          onChange={event => onChange(event.target.value)}
+        />
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm absolute inset-y-0 right-1 my-auto"
+          aria-label={`Mở lịch chọn ${label.toLowerCase()}`}
+          onClick={() => {
+            try {
+              if (picker.current?.showPicker) {
+                picker.current.showPicker();
+                return;
+              }
+            } catch {
+              // Some browsers or embedded views limit access to the native picker.
+            }
+            input.current?.focus();
+          }}
+        >
+          <CalendarDaysIcon className="size-5" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export function emptyWorkDetails(): WorkDetails {
   return {
@@ -22,12 +97,8 @@ export function emptyWorkDetails(): WorkDetails {
 
 export function WorkDetailsFields({ value, onChange }: { value: WorkDetails; onChange: (value: WorkDetails) => void }) {
   const set = <K extends keyof WorkDetails>(key: K, next: WorkDetails[K]) => onChange({ ...value, [key]: next });
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Ho_Chi_Minh",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+  const today = vietnamCalendarToday();
+  const languageOptions = useId();
   return (
     <div className="space-y-6">
       <div className="bqs-field-grid">
@@ -47,42 +118,35 @@ export function WorkDetailsFields({ value, onChange }: { value: WorkDetails; onC
         </label>
         <label>
           <span className="label">
-            Ngôn ngữ <span className="bqs-optional">(nếu có)</span>
+            Ngôn ngữ tác phẩm <span className="bqs-optional">(nếu có)</span>
           </span>
           <input
             className="input input-bordered w-full"
             value={value.language}
             maxLength={40}
             placeholder="Ví dụ: Tiếng Việt"
+            list={languageOptions}
             onChange={event => set("language", event.target.value)}
           />
+          <datalist id={languageOptions}>
+            <option value="Tiếng Việt" />
+            <option value="Tiếng Anh" />
+          </datalist>
         </label>
-        <label>
-          <span className="label">
-            Ngày hoàn thành / sáng tạo <span className="text-error">*</span>
-          </span>
-          <input
-            type="date"
-            required
-            max={today}
-            className="input input-bordered w-full"
-            value={value.creationDate}
-            onChange={event => set("creationDate", event.target.value)}
-          />
-        </label>
-        <label>
-          <span className="label">
-            Ngày công bố <span className="bqs-optional">(nếu đã công bố)</span>
-          </span>
-          <input
-            type="date"
-            min={value.creationDate || undefined}
-            max={today}
-            className="input input-bordered w-full"
-            value={value.publicationDate}
-            onChange={event => set("publicationDate", event.target.value)}
-          />
-        </label>
+        <WorkDateField
+          label="Ngày hoàn thành / sáng tạo"
+          required
+          max={today}
+          value={value.creationDate}
+          onChange={date => set("creationDate", date)}
+        />
+        <WorkDateField
+          label="Ngày công bố"
+          min={value.creationDate}
+          max={today}
+          value={value.publicationDate}
+          onChange={date => set("publicationDate", date)}
+        />
       </div>
       <div className="bqs-inset-panel">
         <h3>Tác giả, chủ sở hữu và đại diện</h3>
