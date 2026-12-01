@@ -29,7 +29,7 @@ import type { LicenseTerms } from "~~/components/copyright/LicenseTermsPanel";
 import { WalletSession, copyrightApi, useWalletSession } from "~~/components/copyright/WalletSession";
 import { copyrightChain, copyrightDeployment, transactionUrl } from "~~/copyright.config";
 import { useScaffoldContract } from "~~/hooks/scaffold-eth";
-import { readEventLogs } from "~~/utils/eventLogs";
+import { findRecentEvent } from "~~/utils/eventLogs";
 import { readLicenseDocumentSnapshot } from "~~/utils/licenseSnapshot";
 import { LICENSE_STATUS_LABELS, LICENSE_TERMS, formatVietnamTimestamp, getLicenseStatus } from "~~/utils/licenses";
 import { LicenseIdentity, licensePath, matchesLicenseIdentity, publicUrl, verificationPath } from "~~/utils/shareLinks";
@@ -49,6 +49,7 @@ export function LicenseDocument({ id, expectedIdentity }: { id: bigint; expected
   const exportMenu = useRef<HTMLDetailsElement>(null);
   const [actionError, setActionError] = useState("");
   const [feedback, setFeedback] = useState("");
+  const lastGrant = useRef<{ id: bigint; contract: string; number: bigint; hash: string } | null>(null);
   const queryClient = useQueryClient();
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -81,12 +82,20 @@ export function LicenseDocument({ id, expectedIdentity }: { id: bigint; expected
                 revoked: data[5],
               };
         },
-        readGrant: async (licenseId, blockNumber) =>
-          (
-            await readEventLogs(BigInt(copyrightDeployment?.deployedOnBlock ?? 0), blockNumber, (fromBlock, toBlock) =>
-              contract.getEvents.LicenseGranted({ licenseId }, { fromBlock, toBlock, strict: true }),
-            )
-          )[0],
+        readGrant: async (licenseId, blockNumber) => {
+          const read = (fromBlock: bigint, toBlock: bigint) =>
+            contract.getEvents.LicenseGranted({ licenseId }, { fromBlock, toBlock, strict: true });
+          const previous = lastGrant.current;
+          if (previous?.id === licenseId && previous.contract === contract.address && previous.number <= blockNumber) {
+            const [event] = await read(previous.number, previous.number);
+            if (event?.blockHash === previous.hash) return event;
+          }
+          const event = await findRecentEvent(BigInt(copyrightDeployment?.deployedOnBlock ?? 0), blockNumber, read);
+          lastGrant.current = event
+            ? { id: licenseId, contract: contract.address, number: event.blockNumber, hash: event.blockHash }
+            : null;
+          return event;
+        },
         readTitle: async (fileHash, blockNumber) => (await contract.read.works([fileHash], { blockNumber }))[2],
         getBlockAt: blockNumber => client.getBlock({ blockNumber }),
       });

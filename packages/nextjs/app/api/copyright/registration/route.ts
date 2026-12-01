@@ -5,7 +5,7 @@ import { copyrightAbi } from "~~/copyright.config";
 import { database } from "~~/db/client";
 import { registrationDrafts, workDetails } from "~~/db/schema";
 import { requireWallet } from "~~/services/copyright/auth";
-import { chainId, client, registryAddress } from "~~/services/copyright/chain";
+import { chainId, checkCanonicalBlock, client, registryAddress } from "~~/services/copyright/chain";
 import { ApiError, endpoint, jsonBody } from "~~/services/copyright/http";
 import { hashSchema, preparationIdSchema, registrationSchema } from "~~/utils/copyrightDetails";
 import { VIDEO_UNAVAILABLE, WorkType } from "~~/utils/workFiles";
@@ -70,6 +70,7 @@ export const POST = endpoint(async request => {
     event.args.fileHash.toLowerCase() !== expectedHash
   )
     throw new ApiError(403, "Giao dịch không phải đăng ký tác phẩm của ví đang đăng nhập.");
+  await checkCanonicalBlock(receipt);
   const fileHash = event.args.fileHash.toLowerCase() as `0x${string}`;
   const draftKey = and(
     eq(registrationDrafts.chainId, chainId),
@@ -107,7 +108,6 @@ export const POST = endpoint(async request => {
     abi: copyrightAbi,
     functionName: "works",
     args: [fileHash],
-    blockNumber: receipt.blockNumber,
   });
   const payload = registrationSchema.parse(draft.payload);
   if (
@@ -117,6 +117,7 @@ export const POST = endpoint(async request => {
     work[4] !== payload.workType
   )
     throw new ApiError(409, "Thông tin giao dịch khác hồ sơ đã kiểm tra. Hãy đối chiếu tại trang tác phẩm.");
+  await checkCanonicalBlock(receipt);
   const details = {
     ...payload.details,
     experienceUrl: payload.details.releaseUrls[0] ?? "",

@@ -1,10 +1,14 @@
 import { ApiError } from "./http";
-import { createPublicClient, http, parseAbiItem, parseEventLogs } from "viem";
+import { BlockNotFoundError, createPublicClient, http, parseAbiItem, parseEventLogs, zeroAddress } from "viem";
 import { copyrightAbi, copyrightChain, copyrightDeployment } from "~~/copyright.config";
 import type { Address } from "~~/utils/copyrightDetails";
-import { readEventLogs } from "~~/utils/eventLogs";
+import { findRecentEvent } from "~~/utils/eventLogs";
 
 export const chainId = copyrightChain.id;
+const workRegistered = parseAbiItem(
+  "event WorkRegistered(bytes32 indexed fileHash, address indexed registrant, uint256 registeredAt)",
+);
+
 export function registryAddress() {
   if (!copyrightDeployment) throw new ApiError(503, "Chưa cấu hình WorkRegistry trên " + copyrightChain.name + ".");
   return copyrightDeployment.address.toLowerCase() as Address;
@@ -26,20 +30,73 @@ async function checkedDeployment() {
 export async function registration(fileHash: Address) {
   const { registry, fromBlock } = await checkedDeployment();
   const head = await client.getBlockNumber({ cacheTime: 0 });
-  const [event] = await readEventLogs(fromBlock, head, (fromBlock, toBlock) =>
-    client.getLogs({
-      address: registry,
-      event: parseAbiItem(
-        "event WorkRegistered(bytes32 indexed fileHash, address indexed registrant, uint256 registeredAt)",
-      ),
-      args: { fileHash },
-      fromBlock,
-      toBlock,
-      strict: true,
-    }),
-  );
+  if (head < fromBlock) throw new ApiError(404, "Chưa có giao dịch đăng ký tác phẩm.");
+  const [registrant] = await client.readContract({
+    address: registry,
+    abi: copyrightAbi,
+    functionName: "works",
+    args: [fileHash],
+    blockNumber: head,
+  });
+  if (registrant === zeroAddress) throw new ApiError(404, "Chưa có giao dịch đăng ký tác phẩm.");
+  const event = await findRecentEvent(fromBlock, head, (from, to) => registrationLogs(registry, fileHash, from, to));
   if (!event) throw new ApiError(404, "Chưa có giao dịch đăng ký tác phẩm.");
-  return { registrant: event.args.registrant.toLowerCase(), blockHash: event.blockHash };
+  return {
+    registrant: event.args.registrant.toLowerCase(),
+    blockHash: event.blockHash,
+    blockNumber: event.blockNumber,
+    transactionHash: event.transactionHash,
+  };
+}
+
+function registrationLogs(registry: Address, fileHash: Address, fromBlock: bigint, toBlock: bigint) {
+  return client.getLogs({
+    address: registry,
+    event: workRegistered,
+    args: { fileHash },
+    fromBlock,
+    toBlock,
+    strict: true,
+  });
+}
+
+export function registrationLookup() {
+  const blocks = new Map<Address, ReturnType<typeof client.getBlock>>();
+  const registrants = new Map<string, Promise<string | null>>();
+  let deployment: ReturnType<typeof checkedDeployment> | undefined;
+  async function lookup(fileHash: Address, blockHash: Address) {
+    const { registry, fromBlock } = await (deployment ??= checkedDeployment());
+    let blockRequest = blocks.get(blockHash);
+    if (!blockRequest) {
+      blockRequest = client.getBlock({ blockHash });
+      blocks.set(blockHash, blockRequest);
+    }
+    const block = await blockRequest.catch(error => {
+      if (error instanceof BlockNotFoundError) return null;
+      throw error;
+    });
+    if (!block || block.number === null || block.number < fromBlock) return null;
+    // A log from the canonical range must still have the stored block hash after a reorg.
+    const logs = await registrationLogs(registry, fileHash, block.number, block.number);
+    return logs.find(log => log.blockHash === blockHash)?.args.registrant.toLowerCase() ?? null;
+  }
+  return ({ fileHash, blockHash }: { fileHash: Address; blockHash: Address }) => {
+    const key = fileHash + blockHash;
+    let registrant = registrants.get(key);
+    if (!registrant) {
+      registrant = lookup(fileHash, blockHash);
+      registrants.set(key, registrant);
+    }
+    return registrant;
+  };
+}
+
+export async function checkCanonicalBlock({ blockHash, blockNumber }: { blockHash: Address; blockNumber: bigint }) {
+  const block = await client.getBlock({ blockNumber }).catch(error => {
+    if (error instanceof BlockNotFoundError) return null;
+    throw error;
+  });
+  if (block?.hash !== blockHash) throw new ApiError(409, "Block giao dịch đã thay đổi. Hãy đối chiếu lại trên ví.");
 }
 
 export async function confirmedGrant(grantHash: Address, licenseId?: string) {
@@ -62,6 +119,7 @@ export async function confirmedGrant(grantHash: Address, licenseId?: string) {
       ? events[0]
       : undefined;
   if (!event) throw new ApiError(404, "Giao dịch không chứa giấy phép này.");
+  await checkCanonicalBlock(receipt);
   return {
     chainId,
     contract: registry,

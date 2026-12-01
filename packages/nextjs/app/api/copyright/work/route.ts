@@ -2,7 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { database } from "~~/db/client";
 import { workDetails, workRevisions } from "~~/db/schema";
 import { requireWallet } from "~~/services/copyright/auth";
-import { chainId, registration, registryAddress } from "~~/services/copyright/chain";
+import { chainId, registration, registrationLookup, registryAddress } from "~~/services/copyright/chain";
 import { ApiError, endpoint, jsonBody } from "~~/services/copyright/http";
 import { hashSchema, workDetailsSchema } from "~~/utils/copyrightDetails";
 import { editableWorkDetails } from "~~/utils/workDetails";
@@ -45,8 +45,8 @@ export const GET = endpoint(async request => {
       and(eq(workDetails.chainId, chainId), eq(workDetails.contract, contract), eq(workDetails.fileHash, fileHash)),
     );
   if (!record) return { details: null };
-  const current = await registration(fileHash);
-  if (record.blockHash !== current.blockHash || record.registrant !== current.registrant) return { details: null };
+  const registrant = await registrationLookup()({ fileHash, blockHash: hashSchema.parse(record.blockHash) });
+  if (record.registrant !== registrant) return { details: null };
   return { details: editableWorkDetails(record) };
 });
 

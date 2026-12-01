@@ -54,6 +54,10 @@ function route(t, overrides = {}) {
       chainId: identity.chainId,
       registryAddress: () => identity.contract,
       registration: async () => state.current,
+      registrationLookup:
+        () =>
+        async ({ blockHash }) =>
+          state.current?.blockHash === blockHash ? state.current.registrant : null,
     },
   };
   const cache = new Map();
