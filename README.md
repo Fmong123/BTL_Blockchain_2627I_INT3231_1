@@ -8,6 +8,9 @@ Hồ sơ tác phẩm có thể lưu tối đa năm link phát hành công khai t
 
 Trong chi tiết tác phẩm, chọn **Tạo hồ sơ phiên bản** để gom các tệp do cùng ví đăng ký. Trang hồ sơ có QR chung, link phát hành và đường dẫn đến giấy phép của từng tệp. Chọn **Mời đồng tác giả** trên phiên bản cần xác nhận. Ví được mời mở **Quản lý của tôi → Lời mời** rồi ký xác nhận vai trò cho chính phiên bản đó. Tên, vai trò và ví chỉ xuất hiện trong hồ sơ công khai sau khi ký. Ví đã gửi có thể thu hồi lời mời đang chờ.
 
+- **Niêm phong bản nháp.** Từ trang đăng ký, chọn **Niêm phong bản nháp trước khi công bố**. Ví gửi giao dịch 0 ETH về chính địa chỉ của mình để ghi dấu. Tải và giữ riêng mã mở JSON cùng tệp gốc. Có thể đối chiếu cả hai ngay trong trình duyệt. Khi đăng ký đúng tệp bằng cùng ví, chọn **Gắn mã mở niêm phong** nếu muốn công khai dấu đã ghi trước đó.
+- **Sơ đồ nguồn gốc.** Trên bản phát triển, chọn **Khai bản nguồn** và dán hash hoặc link xác minh của bản đã đăng ký trước. Nếu hai tệp thuộc hai ví, ví đăng ký bản nguồn ký trong **Quản lý của tôi → Nguồn gốc**. Quan hệ đã ký xuất hiện trên trang chi tiết và hồ sơ phiên bản liên quan.
+
 ## Phạm vi local và phương án triển khai
 
 Với thời hạn của nhóm hai người, ưu tiên demo local. Có hai mức triển khai để lựa chọn:

@@ -4,7 +4,16 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { Pool } from "pg";
-import { createPublicClient, createWalletClient, http, keccak256, stringToHex } from "viem";
+import {
+  concatHex,
+  createPublicClient,
+  createWalletClient,
+  encodeAbiParameters,
+  http,
+  keccak256,
+  sha256,
+  stringToHex,
+} from "viem";
 import { mnemonicToAccount } from "viem/accounts";
 import { hardhat } from "viem/chains";
 import { parseSiweMessage } from "viem/siwe";
@@ -37,6 +46,22 @@ const localDeployment = Object.entries(deployedContracts).find(([id]) => Number(
 if (!localDeployment) throw new Error("Deploy WorkRegistry locally before running isolated integration tests.");
 const { address, abi } = localDeployment;
 const db = new Pool({ connectionString: databaseUrl });
+
+async function sealFile(fileHash: `0x${string}`) {
+  const salt = ("0x" + randomBytes(32).toString("hex")) as `0x${string}`;
+  const data = concatHex([
+    stringToHex("BQS-SEAL-V1:"),
+    sha256(
+      encodeAbiParameters(
+        [{ type: "uint256" }, { type: "address" }, { type: "bytes32" }, { type: "bytes32" }],
+        [BigInt(hardhat.id), issuer.address, fileHash, salt],
+      ),
+    ),
+  ]);
+  const transactionHash = await walletClient.sendTransaction({ to: issuer.address, value: 0n, data });
+  await publicClient.waitForTransactionReceipt({ hash: transactionHash });
+  return { version: 1, chainId: hardhat.id, wallet: issuerAddress, fileHash, salt, transactionHash };
+}
 
 async function api(
   path: string,
@@ -159,6 +184,9 @@ try {
   console.log("PASS: profile persistence, wallet binding and public field allowlist");
 
   const fileHash = ("0x" + randomBytes(32).toString("hex")) as `0x${string}`;
+  const privateProof = await sealFile(fileHash);
+  const sealPath = "seals?hash=" + fileHash;
+  assert.equal((await api(sealPath, 200)).data.seal, null);
   const workPath = "work?hash=" + fileHash;
   const grantWork = await walletClient.writeContract({
     address,
@@ -167,6 +195,17 @@ try {
     args: [fileHash, "Tác phẩm thử nghiệm", "", 0],
   });
   await publicClient.waitForTransactionReceipt({ hash: grantWork });
+  assert.equal((await api(sealPath, 200)).data.seal, null);
+  await api("seals", 400, { ...a, method: "PUT", body: { ...privateProof, chainId: 1 } });
+  await api("seals", 403, { ...b, method: "PUT", body: privateProof });
+  await api("seals", 409, { ...a, method: "PUT", body: { ...privateProof, salt: "0x" + "42".repeat(32) } });
+  await api("seals", 409, { ...a, method: "PUT", body: await sealFile(fileHash) });
+  await api("seals", 200, { ...a, method: "PUT", body: privateProof });
+  await api("seals", 200, { ...a, method: "PUT", body: privateProof });
+  assert.deepEqual((await api(sealPath, 200)).data.seal.proof, privateProof);
+  console.log(
+    "PASS: sealed before registration, wrong wallet/network/salt and late seal rejection, voluntary publication",
+  );
   const details = {
     category: "Logo / thiết kế",
     language: "Tiếng Việt",
@@ -267,6 +306,59 @@ try {
     groupId,
     versionHash,
   ]);
+
+  const sameOwnerOrigin = { sourceHash: fileHash, targetHash: versionHash, kind: "remix" };
+  const crossWalletOrigin = { sourceHash: versionHash, targetHash: otherOwnerHash, kind: "recording" };
+  const graphPath = "origins?group=" + groupId;
+  const prepare = (body: typeof sameOwnerOrigin, session: typeof a) =>
+    api("origins", 200, { ...session, method: "PUT", body });
+  await api("origins", 403, { ...a, method: "PUT", body: crossWalletOrigin });
+  await api("origins", 409, {
+    ...a,
+    method: "PUT",
+    body: { ...sameOwnerOrigin, sourceHash: versionHash, targetHash: fileHash },
+  });
+  await api("origins", 400, { ...a, method: "PUT", body: { ...sameOwnerOrigin, targetHash: fileHash } });
+  const { data: sameOwner } = await prepare(sameOwnerOrigin, a);
+  const firstOrigin = (
+    await api("origins", 200, {
+      ...a,
+      method: "POST",
+      body: { ...sameOwnerOrigin, signature: await issuer.signMessage({ message: sameOwner.message }) },
+    })
+  ).data;
+  assert.equal(firstOrigin.confirmed, true);
+  const { data: crossWallet } = await prepare(crossWalletOrigin, b);
+  const signedOrigin = {
+    ...crossWalletOrigin,
+    signature: await recipient.signMessage({ message: crossWallet.message }),
+  };
+  await api("origins", 401, { ...b, method: "POST", body: { ...signedOrigin, kind: "edit" } });
+  const pendingOrigin = (await api("origins", 200, { ...b, method: "POST", body: signedOrigin })).data;
+  assert.equal(pendingOrigin.confirmed, false);
+  assert.equal((await api("origins", 200, { ...b, method: "POST", body: signedOrigin })).data.id, pendingOrigin.id);
+  assert.deepEqual(
+    (await api(graphPath, 200)).data.origins.map(row => row.id),
+    [firstOrigin.id],
+  );
+  await api("origins?mine=1", 401);
+  const [requestOrigin] = (await api("origins?mine=1", 200, a)).data.origins;
+  assert.equal(requestOrigin.id, pendingOrigin.id);
+  assert.equal((await api("origins?mine=1", 200, b)).data.origins[0].approvalMessage, undefined);
+  const approval = {
+    id: pendingOrigin.id,
+    signature: await issuer.signMessage({ message: requestOrigin.approvalMessage }),
+  };
+  await api("origins", 403, { ...b, method: "POST", body: approval });
+  await api("origins", 401, { ...a, method: "POST", body: { ...approval, signature: signedOrigin.signature } });
+  await api("origins", 200, { ...a, method: "POST", body: approval });
+  assert.deepEqual((await api("origins?mine=1", 200, a)).data.origins, []);
+  assert.equal((await api("origins?hash=" + otherOwnerHash, 200)).data.origins[0].sourceHash, versionHash);
+  assert.deepEqual(
+    (await api(graphPath, 200)).data.origins.map(row => row.id).sort(),
+    [firstOrigin.id, pendingOrigin.id].sort(),
+  );
+  console.log("PASS: directed provenance, single wallet and dual wallet signatures, private requests and group graph");
 
   const invite = { fileHash, recipient: b.wallet, name: "Cộng tác viên thử", role: "Dựng MV" };
   await api("credits", 403, { ...b, method: "PUT", body: { ...invite, recipient: a.wallet } });
