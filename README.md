@@ -2,7 +2,14 @@
 
 Đồ án blockchain cho nhóm hai người, phát triển từ **Scaffold-ETH 2** và demo đăng ký/xác minh hiện có. Luồng nghiệp vụ: **đăng ký → xác minh → cấp giấy phép có hạn → kiểm tra → thu hồi hoặc cấp lại**.
 
-Hỗ trợ ảnh JPG/JPEG, PNG, WebP (20 MiB), PDF (20 MiB), MP3/WAV (100 MiB). File được tính SHA-256 trong trình duyệt; blockchain lưu hash và metadata. Người dùng tự giữ file gốc. Logo, tài liệu, bản vẽ và bản ghi nhạc là các tình huống minh họa; chưa hỗ trợ video.
+Hỗ trợ ảnh JPG/JPEG, PNG, WebP (20 MiB), PDF (20 MiB), MP3/WAV (100 MiB) và MP4 (500 MiB trên WorkRegistry có hỗ trợ video). Trình duyệt tính SHA-256 theo từng phần của tệp. Blockchain lưu hash và metadata. Người dùng giữ tệp gốc.
+
+Hồ sơ tác phẩm có thể lưu tối đa năm link phát hành công khai từ YouTube, Spotify và SoundCloud. Có thể mở link trên trang chi tiết hoặc cập nhật bằng ví đăng ký. Lịch sử hồ sơ ghi nhận các lần đổi link. Hash dùng để đối chiếu tệp đã đăng ký.
+
+Trong chi tiết tác phẩm, chọn **Tạo hồ sơ phiên bản** để gom các tệp do cùng ví đăng ký. Trang hồ sơ có QR chung, link phát hành và đường dẫn đến giấy phép của từng tệp. Chọn **Mời đồng tác giả** trên phiên bản cần xác nhận. Ví được mời mở **Quản lý của tôi → Lời mời** rồi ký xác nhận vai trò cho chính phiên bản đó. Tên, vai trò và ví chỉ xuất hiện trong hồ sơ công khai sau khi ký. Ví đã gửi có thể thu hồi lời mời đang chờ.
+
+- **Niêm phong bản nháp.** Từ trang đăng ký, chọn **Niêm phong bản nháp trước khi công bố**. Ví gửi giao dịch 0 ETH về chính địa chỉ của mình để ghi dấu. Tải và giữ riêng mã mở JSON cùng tệp gốc. Có thể đối chiếu cả hai ngay trong trình duyệt. Khi đăng ký đúng tệp bằng cùng ví, chọn **Gắn mã mở niêm phong** nếu muốn công khai dấu đã ghi trước đó.
+- **Sơ đồ nguồn gốc.** Trên bản phát triển, chọn **Khai bản nguồn** và dán hash hoặc link xác minh của bản đã đăng ký trước. Nếu hai tệp thuộc hai ví, ví đăng ký bản nguồn ký trong **Quản lý của tôi → Nguồn gốc**. Quan hệ đã ký xuất hiện trên trang chi tiết và hồ sơ phiên bản liên quan.
 
 ## Phạm vi local và phương án triển khai
 
@@ -75,7 +82,7 @@ Seed dừng nếu contract đã có giấy phép để giữ dữ liệu hiện 
 2. **Tác phẩm:** tìm theo tên/ví/hash, lọc loại hoặc ví của tôi, phân trang 10 bản ghi. Tìm/lọc áp dụng trên toàn tập bản ghi đã đọc.
 3. **Xác minh:** chọn file hoặc nhập hash; không cần ví. Nút Xem bản ghi mở `/works/verify?hash=...`, giữ tương thích đường dẫn bàn giao.
 4. **Cấp phép:** trong chi tiết, ví đăng ký nhập người nhận và hạn theo giờ Việt Nam, mặc định 30 ngày. Đăng nhập SIWE, bấm **Kiểm tra giấy phép**, xác nhận thẩm quyền rồi ký để lưu bản điều khoản v2. Nếu giao dịch đã thành công nhưng lưu điều khoản lỗi, mở thẻ giấy phép và gắn lại điều khoản. Ví nhận đăng nhập, đọc bản đã lưu, đánh dấu đồng ý rồi ký chấp thuận.
-5. **Quản lý của tôi:** xem tác phẩm, giấy phép đã nhận và vào Hồ sơ của tôi để tạo hồ sơ tác giả hoặc tổ chức. Trong chi tiết tác phẩm, ví đăng ký có thể bổ sung vai trò, căn cứ quyền và liên kết YouTube/Spotify. Các trường công khai được gắn nhãn tự khai.
+5. **Quản lý của tôi:** xem tác phẩm, giấy phép đã nhận và vào Hồ sơ của tôi để tạo hồ sơ tác giả hoặc tổ chức. Trong chi tiết tác phẩm, ví đăng ký có thể bổ sung vai trò, căn cứ quyền và liên kết YouTube, Spotify hoặc SoundCloud. Các trường công khai được gắn nhãn tự khai.
 6. **Thu hồi:** ví đăng ký xác nhận thu hồi; người nhận thấy trạng thái cập nhật. Sau hết hạn/thu hồi, cấp lại sinh mã mới và giữ lịch sử.
 7. **Chia sẻ:** trong chi tiết tác phẩm, mở Chia sẻ trang xác minh để lấy QR hoặc sao chép liên kết. Người nhận không cần ví để tra cứu. URL localhost chỉ mở được trên máy đang chạy app.
 8. **In hoặc tải giấy phép:** bấm Tra cứu / In giấy phép trên thẻ để mở `/licenses/<id>`, rồi **In / Tải PDF** → **In giấy phép** (hộp thoại in) hoặc **Tải PDF về máy** (file `giay-phep-<id>.pdf`). Cả hai cập nhật blockchain và điều khoản trước khi xuất. PDF A4 có font tiếng Việt, thời hạn, trạng thái tại block đối chiếu, điều khoản/chấp thuận và QR kiểm tra lại. QR gắn giao dịch, block và contract để không nhầm mã giấy phép sau reset chain. Giấy phép có thể bị thu hồi hoặc hết hạn sau khi xuất.
@@ -126,7 +133,8 @@ Chạy `yarn test:copyright` trên app, Hardhat và PostgreSQL local dành riên
 - Nếu RPC/contract không đọc được, kiểm tra cổng 8545, node và deploy, rồi thử lại/tải lại trang. Không thay dữ liệu blockchain lỗi bằng dữ liệu mẫu trong UI.
 - Sai nonce sau reset node: xóa dữ liệu hoạt động/nonce của tài khoản thử nghiệm local trong ví hoặc dùng tài khoản thử nghiệm mới.
 - Sai mạng, hủy ký hoặc thiếu ETH: chỉnh mạng/kết nối, thử lại hoặc nhận ETH local từ faucet.
-- Không phát được WAV có thể do codec trình duyệt; vẫn có thể băm nếu file hợp lệ. Ứng dụng đọc toàn bộ file vào RAM; không có phần trăm tiến độ giả.
+- Không phát được WAV có thể do codec trình duyệt. Vẫn có thể băm nếu file hợp lệ. Thanh trạng thái băm hiển thị tỷ lệ byte đã xử lý.
+- WorkRegistry đời trước vẫn xử lý ảnh, âm thanh và PDF. Để thử MP4 mà vẫn giữ dữ liệu demo hiện tại, triển khai WorkRegistry mới trên một node Hardhat riêng.
 - Khi giao dịch thành công nhưng refresh lỗi, giữ mã giao dịch và tải lại dữ liệu; không gửi lại chỉ vì chưa thấy danh sách mới.
 
 ## Mã nguồn mở và giới hạn

@@ -2,7 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { database } from "~~/db/client";
 import { workDetails, workRevisions } from "~~/db/schema";
 import { requireWallet } from "~~/services/copyright/auth";
-import { chainId, registration, registryAddress } from "~~/services/copyright/chain";
+import { chainId, registration, registrationLookup, registryAddress } from "~~/services/copyright/chain";
 import { ApiError, endpoint, jsonBody } from "~~/services/copyright/http";
 import { hashSchema, workDetailsSchema } from "~~/utils/copyrightDetails";
 import { editableWorkDetails } from "~~/utils/workDetails";
@@ -33,7 +33,10 @@ export const GET = endpoint(async request => {
       )
       .orderBy(desc(id))
       .limit(51);
-    return { history: history.slice(0, 50), hasEarlier: history.length > 50 };
+    return {
+      history: history.slice(0, 50).map(row => ({ ...row, details: editableWorkDetails(row.details) })),
+      hasEarlier: history.length > 50,
+    };
   }
   const [record] = await database()
     .select()
@@ -42,8 +45,8 @@ export const GET = endpoint(async request => {
       and(eq(workDetails.chainId, chainId), eq(workDetails.contract, contract), eq(workDetails.fileHash, fileHash)),
     );
   if (!record) return { details: null };
-  const current = await registration(fileHash);
-  if (record.blockHash !== current.blockHash || record.registrant !== current.registrant) return { details: null };
+  const registrant = await registrationLookup()({ fileHash, blockHash: hashSchema.parse(record.blockHash) });
+  if (record.registrant !== registrant) return { details: null };
   return { details: editableWorkDetails(record) };
 });
 
@@ -53,7 +56,7 @@ export const PUT = endpoint(async request => {
   const fields = await jsonBody(request, workDetailsSchema);
   const { registrant, blockHash } = await registration(ids.fileHash);
   if (wallet !== registrant) throw new ApiError(403, "Chỉ ví đăng ký tác phẩm được sửa hồ sơ.");
-  const details = { ...fields, registrant, blockHash };
+  const details = { ...fields, experienceUrl: fields.releaseUrls[0] ?? "", registrant, blockHash };
   await database()
     .insert(workDetails)
     .values({ ...ids, ...details })

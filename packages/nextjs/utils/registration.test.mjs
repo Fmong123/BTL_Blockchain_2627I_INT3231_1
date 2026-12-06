@@ -48,6 +48,18 @@ test("Registration requires author, owner, creation date, summary and explicit d
     assert.equal(registrationSchema.safeParse(candidate).success, false);
 });
 
+test("Impossible creation and publication dates return the format expected by the form", () => {
+  for (const [field, label] of [
+    ["creationDate", "Ngày hoàn thành / sáng tạo"],
+    ["publicationDate", "Ngày công bố"],
+  ]) {
+    const result = registrationSchema.safeParse({ ...payload, details: { ...payload.details, [field]: "2026-02-31" } });
+    assert.equal(result.success, false);
+    assert.deepEqual(result.error.issues[0].path, ["details", field]);
+    assert.equal(result.error.issues[0].message, label + " không hợp lệ. Nhập theo định dạng dd/mm/yyyy.");
+  }
+});
+
 test("Database preparation must succeed before sending a registration", async () => {
   const events = [];
   await assert.rejects(

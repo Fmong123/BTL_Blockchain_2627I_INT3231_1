@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { SubmitEvent } from "react";
 import Link from "next/link";
+import { useWatchBalance } from "@scaffold-ui/hooks";
 import { useQueryClient } from "@tanstack/react-query";
 import { zeroAddress } from "viem";
 import { useAccount } from "wagmi";
@@ -19,10 +20,12 @@ import { LegalContext } from "~~/components/copyright/LegalContext";
 import { Notice } from "~~/components/copyright/Notice";
 import { WalletSession, copyrightApi, useWalletSession } from "~~/components/copyright/WalletSession";
 import { WorkDetailsFields, WorkDetailsSummary, emptyWorkDetails } from "~~/components/copyright/WorkDetailsFields";
+import { FaucetButton } from "~~/components/scaffold-eth";
 import { WorkFilePicker } from "~~/components/works/WorkFilePicker";
-import { copyrightChain, copyrightDeployment, transactionUrl } from "~~/copyright.config";
+import { copyrightChain, copyrightDeployment, localCopyrightChain, transactionUrl } from "~~/copyright.config";
 import { useDeployedContractInfo, useScaffoldReadContract, useScaffoldWriteContract } from "~~/hooks/scaffold-eth";
 import { hashSchema, preparationIdSchema, registrationSchema, workDetailsSchema } from "~~/utils/copyrightDetails";
+import type { WorkDetails } from "~~/utils/copyrightDetails";
 import { DraftEntry, readDraft, saveDraft } from "~~/utils/registrationDraft";
 import { submitRegistration } from "~~/utils/registrationFlow";
 import {
@@ -32,9 +35,15 @@ import {
   saveRegistrationRecovery,
 } from "~~/utils/registrationRecovery";
 import { getParsedError } from "~~/utils/scaffold-eth";
-import { SelectedWorkFile, getWorkMetadataError } from "~~/utils/workFiles";
+import { SelectedWorkFile, VIDEO_UNAVAILABLE, WorkType, getWorkMetadataError } from "~~/utils/workFiles";
 
 type RegistrationResult = PendingRegistration & { saved: boolean };
+const categoriesByFileType = {
+  [WorkType.Image]: "Logo / thiết kế",
+  [WorkType.Audio]: "Bản ghi",
+  [WorkType.Document]: "Tài liệu",
+  [WorkType.Video]: "Video / MV",
+} satisfies Record<WorkType, WorkDetails["category"]>;
 
 export function RegisterWorkForm() {
   const { address, chainId } = useAccount();
@@ -49,7 +58,7 @@ function RegisterWorkForAccount() {
       active.current = false;
     };
   }, []);
-  const { isConnected, chainId } = useAccount();
+  const { address, isConnected, chainId } = useAccount();
   const { signedIn, wallet } = useWalletSession();
   const queryClient = useQueryClient();
   const [step, setStep] = useState(1);
@@ -73,6 +82,12 @@ function RegisterWorkForAccount() {
   const [result, setResult] = useState<RegistrationResult>();
   const [recoveries, setRecoveries] = useState<PendingRegistration[]>([]);
   const [resumeDraft, setResumeDraft] = useState<DraftEntry>();
+  const localWallet = chainId === localCopyrightChain.id && chainId === copyrightChain.id;
+  const { data: localBalance } = useWatchBalance({
+    address: localWallet && step === 3 ? address : undefined,
+    chain: copyrightChain,
+  });
+  const needsLocalEth = localWallet && localBalance?.value === 0n;
   const storageKey = `bqs-registration:${copyrightChain.id}:${copyrightDeployment?.address.toLowerCase()}:${wallet}`;
   const editKey = storageKey + ":editing";
   const canSaveDraft = Boolean(wallet && copyrightDeployment && chainId === copyrightChain.id);
@@ -121,6 +136,12 @@ function RegisterWorkForAccount() {
     chainId: copyrightChain.id,
     query: { retry: false },
   });
+  const videoSupport = useScaffoldReadContract({
+    contractName: "WorkRegistry",
+    functionName: "SUPPORTS_VIDEO",
+    chainId: copyrightChain.id,
+    query: { enabled: step === 1 && Boolean(contract), retry: false },
+  });
   const { writeContractAsync, isPending, isMining } = useScaffoldWriteContract({
     contractName: "WorkRegistry",
     chainId: copyrightChain.id,
@@ -150,7 +171,7 @@ function RegisterWorkForAccount() {
       setDescription("");
       setDetails({
         ...emptyWorkDetails(),
-        category: value.workType === 0 ? "Logo / thiết kế" : value.workType === 1 ? "Bản ghi" : "Tài liệu",
+        category: categoriesByFileType[value.workType],
       });
     }
   }
@@ -202,7 +223,7 @@ function RegisterWorkForAccount() {
     }
   }
   async function register() {
-    if (!selection || busy || result) return;
+    if (!selection || busy || result || needsLocalEth) return;
     setError("");
     const checked = registrationSchema.safeParse(payload());
     if (!checked.success) {
@@ -291,6 +312,13 @@ function RegisterWorkForAccount() {
         backHref="/works"
         backLabel="Tác phẩm"
       />
+      {!result && step === 1 && (
+        <div className="mb-4">
+          <Link className="btn btn-outline btn-sm" href="/works/seals">
+            Niêm phong bản nháp trước khi công bố
+          </Link>
+        </div>
+      )}
       <div className="bqs-registration-layout">
         <div className="bqs-registration-main min-w-0">
           <ol ref={stepsRef} tabIndex={-1} className="bqs-process-steps" aria-label="Tiến trình đăng ký">
@@ -348,7 +376,11 @@ function RegisterWorkForAccount() {
                 onChange={handleSelection}
                 onBusyChange={setIsHashing}
                 disabled={busy || !isConnected || chainId !== copyrightChain.id}
+                allowVideo={videoSupport.data === true}
               />
+              {contract && videoSupport.isFetched && videoSupport.data !== true && (
+                <p className="bqs-help">{VIDEO_UNAVAILABLE}</p>
+              )}
               {resumeDraft && (
                 <Notice title="Có bản nháp trên trình duyệt">
                   <p className="m-0">Chọn lại tệp {resumeDraft.fileName} để đối chiếu hash và tiếp tục.</p>
@@ -518,6 +550,12 @@ function RegisterWorkForAccount() {
                   Đăng nhập bằng chữ ký thông điệp không mất gas. Giao dịch ghi blockchain ở bước sau có phí mạng.
                 </p>
                 <WalletSession />
+                {needsLocalEth && (
+                  <Notice tone="warning" role="status" title="Ví cần ETH thử nghiệm" className="mt-3">
+                    <p className="mb-2">Nhận ETH thử nghiệm để trả phí ghi tác phẩm trên mạng Hardhat.</p>
+                    <FaucetButton showLabel />
+                  </Notice>
+                )}
               </div>
               <div className="bqs-form-actions mt-5">
                 <button
@@ -543,6 +581,7 @@ function RegisterWorkForAccount() {
                     busy ||
                     !rightsConfirmed ||
                     !publicConfirmed ||
+                    needsLocalEth ||
                     pause.data !== false ||
                     isRegistered
                   }

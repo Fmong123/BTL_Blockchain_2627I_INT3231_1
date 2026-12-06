@@ -1,8 +1,89 @@
 "use client";
 
-import { PlusIcon, TrashIcon } from "@heroicons/react/24/outline";
-import { categories, partyRoles } from "~~/utils/copyrightDetails";
+import { useId, useRef } from "react";
+import { CalendarDaysIcon, PlusIcon, TrashIcon } from "@heroicons/react/24/outline";
+import {
+  MAX_RELEASE_URLS,
+  categories,
+  partyRoles,
+  releaseUrlLabel,
+  vietnamCalendarToday,
+} from "~~/utils/copyrightDetails";
 import type { WorkDetails } from "~~/utils/copyrightDetails";
+
+function WorkDateField({
+  label,
+  value,
+  min,
+  max,
+  required,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  min?: string;
+  max: string;
+  required?: boolean;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const isoPattern = /^(\d{4})-(\d{2})-(\d{2})$/;
+  const earliest = min && isoPattern.test(min) ? min : undefined;
+  const pickerValue = isoPattern.test(value) && value <= max && (!earliest || value >= earliest) ? value : "";
+
+  return (
+    <div>
+      <label className="label" htmlFor={id}>
+        {label}{" "}
+        {required ? <span className="text-error">*</span> : <span className="bqs-optional">(nếu đã công bố)</span>}
+      </label>
+      <div className="relative">
+        <input
+          id={id}
+          ref={input}
+          className="input input-bordered w-full pr-14"
+          required={required}
+          autoComplete="off"
+          placeholder="dd/mm/yyyy"
+          maxLength={10}
+          value={value.replace(isoPattern, "$3/$2/$1")}
+          onChange={event => onChange(event.target.value.replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, "$3-$2-$1"))}
+        />
+        <input
+          ref={picker}
+          aria-hidden="true"
+          tabIndex={-1}
+          type="date"
+          className="pointer-events-none absolute inset-0 size-full opacity-0"
+          min={earliest}
+          max={max}
+          value={pickerValue}
+          onChange={event => onChange(event.target.value)}
+        />
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm absolute inset-y-0 right-1 my-auto"
+          aria-label={`Mở lịch chọn ${label.toLowerCase()}`}
+          onClick={() => {
+            try {
+              if (picker.current?.showPicker) {
+                picker.current.showPicker();
+                return;
+              }
+            } catch {
+              // Some browsers or embedded views limit access to the native picker.
+            }
+            input.current?.focus();
+          }}
+        >
+          <CalendarDaysIcon className="size-5" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export function emptyWorkDetails(): WorkDetails {
   return {
@@ -12,7 +93,7 @@ export function emptyWorkDetails(): WorkDetails {
     publicationDate: "",
     basis: "",
     certificate: "",
-    experienceUrl: "",
+    releaseUrls: [],
     parties: [
       { name: "", role: "Người sáng tác" },
       { name: "", role: "Chủ sở hữu quyền" },
@@ -22,12 +103,9 @@ export function emptyWorkDetails(): WorkDetails {
 
 export function WorkDetailsFields({ value, onChange }: { value: WorkDetails; onChange: (value: WorkDetails) => void }) {
   const set = <K extends keyof WorkDetails>(key: K, next: WorkDetails[K]) => onChange({ ...value, [key]: next });
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Ho_Chi_Minh",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+  const today = vietnamCalendarToday();
+  const languageOptions = useId();
+  const releaseUrls = value.releaseUrls.length ? value.releaseUrls : [""];
   return (
     <div className="space-y-6">
       <div className="bqs-field-grid">
@@ -47,42 +125,35 @@ export function WorkDetailsFields({ value, onChange }: { value: WorkDetails; onC
         </label>
         <label>
           <span className="label">
-            Ngôn ngữ <span className="bqs-optional">(nếu có)</span>
+            Ngôn ngữ tác phẩm <span className="bqs-optional">(nếu có)</span>
           </span>
           <input
             className="input input-bordered w-full"
             value={value.language}
             maxLength={40}
             placeholder="Ví dụ: Tiếng Việt"
+            list={languageOptions}
             onChange={event => set("language", event.target.value)}
           />
+          <datalist id={languageOptions}>
+            <option value="Tiếng Việt" />
+            <option value="Tiếng Anh" />
+          </datalist>
         </label>
-        <label>
-          <span className="label">
-            Ngày hoàn thành / sáng tạo <span className="text-error">*</span>
-          </span>
-          <input
-            type="date"
-            required
-            max={today}
-            className="input input-bordered w-full"
-            value={value.creationDate}
-            onChange={event => set("creationDate", event.target.value)}
-          />
-        </label>
-        <label>
-          <span className="label">
-            Ngày công bố <span className="bqs-optional">(nếu đã công bố)</span>
-          </span>
-          <input
-            type="date"
-            min={value.creationDate || undefined}
-            max={today}
-            className="input input-bordered w-full"
-            value={value.publicationDate}
-            onChange={event => set("publicationDate", event.target.value)}
-          />
-        </label>
+        <WorkDateField
+          label="Ngày hoàn thành / sáng tạo"
+          required
+          max={today}
+          value={value.creationDate}
+          onChange={date => set("creationDate", date)}
+        />
+        <WorkDateField
+          label="Ngày công bố"
+          min={value.creationDate}
+          max={today}
+          value={value.publicationDate}
+          onChange={date => set("publicationDate", date)}
+        />
       </div>
       <div className="bqs-inset-panel">
         <h3>Tác giả, chủ sở hữu và đại diện</h3>
@@ -187,19 +258,58 @@ export function WorkDetailsFields({ value, onChange }: { value: WorkDetails; onC
             placeholder="Số, ngày và cơ quan cấp; thông tin tự khai"
           />
         </label>
-        <label>
-          <span className="label">
-            Liên kết trải nghiệm <span className="bqs-optional">(nếu có)</span>
-          </span>
-          <input
-            type="url"
-            className="input input-bordered w-full"
-            maxLength={500}
-            value={value.experienceUrl}
-            onChange={event => set("experienceUrl", event.target.value)}
-            placeholder="Liên kết HTTPS của YouTube / Spotify"
-          />
-        </label>
+        <fieldset className="min-w-0">
+          <legend className="label">
+            Link phát hành <span className="bqs-optional">(nếu có)</span>
+          </legend>
+          <div className="space-y-2">
+            {releaseUrls.map((url, index) => (
+              <div key={index} className="flex items-center gap-2">
+                <input
+                  type="url"
+                  className="input input-bordered w-full min-w-0"
+                  aria-label={`Link phát hành ${index + 1}`}
+                  maxLength={500}
+                  value={url}
+                  onChange={event =>
+                    set(
+                      "releaseUrls",
+                      releaseUrls.map((entry, i) => (i === index ? event.target.value : entry)),
+                    )
+                  }
+                  placeholder="https://…"
+                />
+                {(url || releaseUrls.length > 1) && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm shrink-0"
+                    aria-label={`Xóa link phát hành ${index + 1}`}
+                    onClick={() =>
+                      set(
+                        "releaseUrls",
+                        releaseUrls.filter((_, i) => i !== index),
+                      )
+                    }
+                  >
+                    <TrashIcon aria-hidden="true" className="size-4" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          <p className="bqs-help mt-2">
+            Dùng link công khai của YouTube, Spotify hoặc địa chỉ bài trên soundcloud.com.
+          </p>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm mt-2"
+            disabled={releaseUrls.length >= MAX_RELEASE_URLS}
+            onClick={() => set("releaseUrls", [...releaseUrls, ""])}
+          >
+            <PlusIcon aria-hidden="true" className="size-4" />
+            Thêm link
+          </button>
+        </fieldset>
       </div>
       <p className="bqs-help">
         Các thông tin hồ sơ này sẽ được công khai và được ghi nhãn tự khai, chưa được cơ quan có thẩm quyền đối chiếu.
@@ -252,16 +362,28 @@ export function WorkDetailsSummary({ details }: { details: WorkDetails }) {
           <dd>{details.certificate}</dd>
         </div>
       )}
-      {details.experienceUrl && (
+      {details.releaseUrls.length > 0 && (
         <div className="bqs-span-all">
-          <dt>Liên kết trải nghiệm</dt>
+          <dt>Link phát hành do người đăng ký cung cấp</dt>
           <dd>
-            <a className="link" href={details.experienceUrl} target="_blank" rel="noopener noreferrer">
-              Mở trên {details.experienceUrl.includes("youtube.com") ? "YouTube" : "Spotify"}
-            </a>
+            <ReleaseLinks urls={details.releaseUrls} />
           </dd>
         </div>
       )}
     </dl>
+  );
+}
+
+export function ReleaseLinks({ urls }: { urls: string[] }) {
+  return (
+    <ul className="flex flex-wrap gap-2">
+      {urls.map(url => (
+        <li key={url}>
+          <a className="btn btn-outline btn-sm" href={url} target="_blank" rel="noopener noreferrer">
+            {releaseUrlLabel(url)}
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }

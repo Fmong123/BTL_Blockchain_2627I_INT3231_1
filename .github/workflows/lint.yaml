@@ -70,8 +70,8 @@ jobs:
       - name: Start production app and wait for API
         run: |
           yarn next:serve > /tmp/bqs-next.log 2>&1 &
-          node scripts/wait-for-service.mjs http://localhost:3000/api/copyright/session
-      - name: Test SIWE, profiles, metadata and license acceptance
+          node scripts/wait-for-service.mjs http://localhost:3000/api/copyright/health copyright
+      - name: Test SIWE, profiles, registration, work groups, credits and licenses
         run: yarn test:copyright
       - name: Show service logs on failure
         if: failure()

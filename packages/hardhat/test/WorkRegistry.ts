@@ -15,7 +15,7 @@ async function deployFixture() {
 }
 
 describe("WorkRegistry", function () {
-  for (const [workType, label] of ["Image", "Audio", "Document"].entries()) {
+  for (const [workType, label] of ["Image", "Audio", "Document", "Video"].entries()) {
     it(`Records ${label} metadata, registering wallet, timestamp and event`, async function () {
       const { registry, registrant } = await networkHelpers.loadFixture(deployFixture);
       const tx = await registry.connect(registrant).registerWork(fileHash, title, description, workType);
@@ -69,7 +69,8 @@ describe("WorkRegistry", function () {
 
   it("Rejects an unsupported work type", async function () {
     const { registry } = await networkHelpers.loadFixture(deployFixture);
-    await expect(registry.registerWork(fileHash, title, "", 3)).to.revert(ethers);
+    expect(await registry.SUPPORTS_VIDEO()).to.equal(true);
+    await expect(registry.registerWork(fileHash, title, "", 4)).to.revert(ethers);
     expect(await registry.works(fileHash)).to.deep.equal(emptyWork);
   });
 

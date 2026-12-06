@@ -4023,6 +4023,7 @@ __metadata:
   dependencies:
     "@heroicons/react": "npm:~2.2.0"
     "@next/env": "npm:~16.2.4"
+    "@noble/hashes": "npm:1.8.0"
     "@pdf-lib/fontkit": "npm:1.1.1"
     "@rainbow-me/rainbowkit": "npm:2.2.11"
     "@react-native-async-storage/async-storage": "npm:~2.2.0"

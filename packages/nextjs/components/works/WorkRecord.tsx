@@ -1,14 +1,20 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { Address } from "@scaffold-ui/components";
 import { zeroAddress } from "viem";
 import { WorkDetailsPanel } from "~~/components/copyright/WorkDetailsPanel";
 import { WorkLicenses } from "~~/components/licenses/WorkLicenses";
+import { WorkDraftSeal } from "~~/components/works/DraftSeals";
 import { WORK_CATEGORIES, WorkArt } from "~~/components/works/WorkArt";
+import { WorkCreditsPanel } from "~~/components/works/WorkCredits";
+import { WorkGroupPanel } from "~~/components/works/WorkGroups";
 import { WorkHash } from "~~/components/works/WorkHash";
+import { WorkOriginPanel } from "~~/components/works/WorkOrigins";
 import { WorkSharePanel } from "~~/components/works/WorkSharePanel";
 import { copyrightChain } from "~~/copyright.config";
 import { useDeployedContractInfo, useScaffoldReadContract } from "~~/hooks/scaffold-eth";
+import { isWorkType } from "~~/utils/workFiles";
 
 export function WorkRecord({ fileHash, headingLevel = 2 }: { fileHash: `0x${string}`; headingLevel?: 1 | 2 }) {
   const Heading = headingLevel === 1 ? "h1" : "h2";
@@ -23,6 +29,13 @@ export function WorkRecord({ fileHash, headingLevel = 2 }: { fileHash: `0x${stri
     chainId: copyrightChain.id,
     query: { retry: false },
   });
+  const licenseSection = useRef<HTMLDivElement>(null);
+  const hasWork = Boolean(work && work[0] !== zeroAddress);
+  useEffect(() => {
+    if (hasWork && window.location.hash === "#giay-phep") {
+      licenseSection.current?.scrollIntoView({ block: "start" });
+    }
+  }, [fileHash, hasWork]);
   if (error || (!isContractLoading && !contract))
     return (
       <div role="alert" className="alert alert-error flex flex-wrap">
@@ -53,7 +66,7 @@ export function WorkRecord({ fileHash, headingLevel = 2 }: { fileHash: `0x${stri
       </div>
     );
   const workType = work[4];
-  if (workType !== 0 && workType !== 1 && workType !== 2)
+  if (!isWorkType(workType))
     return (
       <div role="alert" className="alert alert-error">
         <Heading>Loại tác phẩm không được hỗ trợ</Heading>
@@ -85,8 +98,14 @@ export function WorkRecord({ fileHash, headingLevel = 2 }: { fileHash: `0x${stri
         </div>
       </section>
       <WorkSharePanel fileHash={fileHash} />
+      <WorkGroupPanel key={`group:${fileHash}`} fileHash={fileHash} title={work[2]} registrant={work[0]} />
       <WorkDetailsPanel key={fileHash} fileHash={fileHash} registrant={work[0]} />
-      <WorkLicenses fileHash={fileHash} registrant={work[0]} />
+      <WorkDraftSeal key={`seal:${fileHash}`} fileHash={fileHash} registrant={work[0]} />
+      <WorkOriginPanel key={`origins:${fileHash}`} hash={fileHash} registrant={work[0]} />
+      <WorkCreditsPanel key={`credits:${fileHash}`} fileHash={fileHash} registrant={work[0]} />
+      <div ref={licenseSection} id="giay-phep" className="scroll-mt-24">
+        <WorkLicenses fileHash={fileHash} registrant={work[0]} />
+      </div>
     </>
   );
 }

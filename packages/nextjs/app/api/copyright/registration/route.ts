@@ -5,15 +5,22 @@ import { copyrightAbi } from "~~/copyright.config";
 import { database } from "~~/db/client";
 import { registrationDrafts, workDetails } from "~~/db/schema";
 import { requireWallet } from "~~/services/copyright/auth";
-import { chainId, client, registryAddress } from "~~/services/copyright/chain";
+import { chainId, checkCanonicalBlock, client, registryAddress } from "~~/services/copyright/chain";
 import { ApiError, endpoint, jsonBody } from "~~/services/copyright/http";
 import { hashSchema, preparationIdSchema, registrationSchema } from "~~/utils/copyrightDetails";
+import { VIDEO_UNAVAILABLE, WorkType } from "~~/utils/workFiles";
 
 export const PUT = endpoint(async request => {
   const wallet = await requireWallet(request);
   const payload = await jsonBody(request, registrationSchema);
   const contract = registryAddress();
   if ((await client.getChainId()) !== chainId) throw new ApiError(503, "RPC không khớp mạng đăng ký.");
+  if (payload.workType === WorkType.Video) {
+    const supportsVideo = await client
+      .readContract({ address: contract, abi: copyrightAbi, functionName: "SUPPORTS_VIDEO" })
+      .catch(() => false);
+    if (!supportsVideo) throw new ApiError(409, VIDEO_UNAVAILABLE);
+  }
   const work = await client.readContract({
     address: contract,
     abi: copyrightAbi,
@@ -63,6 +70,7 @@ export const POST = endpoint(async request => {
     event.args.fileHash.toLowerCase() !== expectedHash
   )
     throw new ApiError(403, "Giao dịch không phải đăng ký tác phẩm của ví đang đăng nhập.");
+  await checkCanonicalBlock(receipt);
   const fileHash = event.args.fileHash.toLowerCase() as `0x${string}`;
   const draftKey = and(
     eq(registrationDrafts.chainId, chainId),
@@ -100,7 +108,6 @@ export const POST = endpoint(async request => {
     abi: copyrightAbi,
     functionName: "works",
     args: [fileHash],
-    blockNumber: receipt.blockNumber,
   });
   const payload = registrationSchema.parse(draft.payload);
   if (
@@ -110,7 +117,16 @@ export const POST = endpoint(async request => {
     work[4] !== payload.workType
   )
     throw new ApiError(409, "Thông tin giao dịch khác hồ sơ đã kiểm tra. Hãy đối chiếu tại trang tác phẩm.");
-  const details = { ...payload.details, chainId, contract, fileHash, registrant: wallet, blockHash: receipt.blockHash };
+  await checkCanonicalBlock(receipt);
+  const details = {
+    ...payload.details,
+    experienceUrl: payload.details.releaseUrls[0] ?? "",
+    chainId,
+    contract,
+    fileHash,
+    registrant: wallet,
+    blockHash: receipt.blockHash,
+  };
   const completed = await database().transaction(async tx => {
     await tx
       .insert(workDetails)

@@ -4,12 +4,12 @@ const [address, mode = "http", timeout = "60000"] = process.argv.slice(2);
 const timeoutMs = Number(timeout);
 if (
   !address ||
-  !["http", "hardhat"].includes(mode) ||
+  !["http", "hardhat", "copyright"].includes(mode) ||
   !Number.isFinite(timeoutMs) ||
   timeoutMs <= 0
 ) {
   throw new Error(
-    "Usage: node scripts/wait-for-service.mjs <url> [http|hardhat] [timeout-ms]",
+    "Usage: node scripts/wait-for-service.mjs <url> [http|hardhat|copyright] [timeout-ms]",
   );
 }
 const url = new URL(address);
@@ -36,11 +36,19 @@ while (Date.now() < deadline) {
           }
         : {}),
     });
-    ready =
-      response.ok &&
-      (mode !== "hardhat" || (await response.json()).result === "0x7a69");
+    if (response.ok) {
+      if (mode === "http") {
+        ready = true;
+      } else {
+        const data = await response.json();
+        ready =
+          mode === "hardhat"
+            ? data.result === "0x7a69"
+            : data.blockchain === "ready" && data.profiles === "ready";
+      }
+    }
     if (ready) break;
-    await response.body?.cancel();
+    if (!response.bodyUsed) await response.body?.cancel();
   } catch {
     // A refused connection or request timeout is expected while the service starts.
   }

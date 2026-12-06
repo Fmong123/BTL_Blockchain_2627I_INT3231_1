@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { useWatchBalance } from "@scaffold-ui/hooks";
 import { createWalletClient, http, parseEther } from "viem";
-import { hardhat } from "viem/chains";
 import { useAccount } from "wagmi";
 import { BanknotesIcon } from "@heroicons/react/24/outline";
+import { localCopyrightChain } from "~~/copyright.config";
 import { useTransactor } from "~~/hooks/scaffold-eth";
 
 // Number of ETH faucet sends to an address
@@ -13,17 +13,17 @@ const NUM_OF_ETH = "1";
 const FAUCET_ADDRESS = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
 
 const localWalletClient = createWalletClient({
-  chain: hardhat,
+  chain: localCopyrightChain,
   transport: http(),
 });
 
 /**
  * FaucetButton button which lets you grab eth.
  */
-export const FaucetButton = () => {
+export const FaucetButton = ({ showLabel = false }: { showLabel?: boolean }) => {
   const { address, chain: ConnectedChain } = useAccount();
 
-  const { data: balance } = useWatchBalance({ address, chain: hardhat });
+  const { data: balance, refetch } = useWatchBalance({ address, chain: localCopyrightChain });
 
   const [loading, setLoading] = useState(false);
 
@@ -38,15 +38,16 @@ export const FaucetButton = () => {
         to: address,
         value: parseEther(NUM_OF_ETH),
       });
-      setLoading(false);
+      await refetch();
     } catch (error) {
       console.error("⚡️ ~ file: FaucetButton.tsx:sendETH ~ error", error);
+    } finally {
       setLoading(false);
     }
   };
 
   // Render only on local chain
-  if (ConnectedChain?.id !== hardhat.id) {
+  if (ConnectedChain?.id !== localCopyrightChain.id) {
     return null;
   }
 
@@ -55,13 +56,16 @@ export const FaucetButton = () => {
   return (
     <div
       className={
-        !isBalanceZero
-          ? "ml-1"
-          : "ml-1 tooltip tooltip-bottom tooltip-primary tooltip-open font-bold before:left-auto before:right-0 before:transform-none before:translate-none before:content-[attr(data-tip)]"
+        showLabel
+          ? ""
+          : !isBalanceZero
+            ? "ml-1"
+            : "ml-1 tooltip tooltip-bottom tooltip-primary tooltip-open font-bold before:left-auto before:right-0 before:transform-none before:translate-none before:content-[attr(data-tip)]"
       }
       data-tip="Nhận ETH thử nghiệm"
     >
       <button
+        type="button"
         className="btn btn-secondary btn-sm px-2"
         onClick={sendETH}
         disabled={loading}
@@ -73,6 +77,7 @@ export const FaucetButton = () => {
         ) : (
           <span className="loading loading-spinner loading-xs"></span>
         )}
+        {showLabel && "Nhận 1 ETH thử nghiệm"}
       </button>
     </div>
   );

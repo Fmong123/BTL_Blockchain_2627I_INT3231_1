@@ -1,10 +1,12 @@
+import type { WorkType } from "~~/utils/workFiles";
+
 export type RegisteredWork = {
   fileHash: `0x${string}`;
   registrant: string;
   registeredAt: bigint;
   title: string;
   description: string;
-  workType: 0 | 1 | 2;
+  workType: WorkType;
 };
 
 export type WorkFilters = {
