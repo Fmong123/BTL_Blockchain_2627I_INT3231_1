@@ -53,8 +53,9 @@ Giao diện bám demo tím: header hai tầng, lưới thẻ tác phẩm và hai
 6. Frontend đọc giấy phép và timestamp block để hiển thị trạng thái. Không suy ra hiệu lực từ đồng hồ máy. Unix timestamp là giây/bigint; ngày giờ nhập/hiển thị thống nhất Asia/Ho_Chi_Minh.
 7. Giao dịch chỉ thành công sau receipt; lỗi refresh sau receipt không làm giao dịch đã xác nhận biến thành thất bại.
 8. SIWE dùng nonce một lần trong PostgreSQL và cookie HttpOnly; phiên gắn với ví ký. Backend kiểm tra ví từ phiên với quyền trên blockchain khi cập nhật tác phẩm hoặc điều khoản.
-9. Ví cấp đăng nhập trước khi cấp để lưu bản điều khoản v2 theo giao dịch, block, contract và mã giấy phép. Lưu ngoài blockchain lỗi có thể gắn lại; không gửi lại giao dịch cấp đã thành công. Ví nhận ký thông điệp của chính bản đã lưu; cấp lại sinh ID và bản chấp thuận riêng.
+9. Ví cấp đăng nhập trước khi cấp để lưu bản điều khoản hiện hành (v3; giữ nguyên bản v2 đã lưu trước đó) theo giao dịch, block, contract và mã giấy phép. Lưu ngoài blockchain lỗi có thể gắn lại; không gửi lại giao dịch cấp đã thành công. Ví nhận ký thông điệp của chính bản đã lưu; cấp lại sinh ID và bản chấp thuận riêng.
 10. Trang xác minh có QR/liên kết chứa hash, không chứa phiên hoặc ví đăng nhập. `/licenses/[id]` đọc giấy phép, tác phẩm và sự kiện cấp tại cùng block qua `useScaffoldContract`, dùng timestamp của block đó để xác định hiệu lực. QR trên bản in gắn `tx`, `block`, `contract`; route từ chối hiển thị giấy phép khác nếu danh tính không khớp sau reset chain.
+11. Hồ sơ tác phẩm (`work_details`) có lịch sử sửa đổi tự động qua trigger PostgreSQL (`work_revisions`), hỗ trợ tối đa 5 liên kết phát hành công khai (`release_urls`), khai báo minh bạch AI (`ai_usage`, `ai_disclosure`) và chính sách bảo lưu huấn luyện AI (`ai_training_policy`). Hệ thống cũng hỗ trợ gom phiên bản cùng ví (`work_groups`, `work_group_versions`), mời và ký xác nhận đồng tác giả (`work_credits`), niêm phong bản nháp bằng giao dịch tự gửi 0 ETH (`work_draft_seals`), và sơ đồ nguồn gốc có xác nhận hai ví cùng khả năng thu hồi/từ chối khi đang chờ (`work_origins`).
 
 ## Hiệu lực và chấp thuận
 
@@ -69,11 +70,11 @@ Các thẻ giấy phép trong chi tiết tác phẩm và thư viện cá nhân �
 ## Interface ổn định
 
 - `works(hash)` → `(registrant, registeredAt, title, description, workType)`.
-- `WorkType`: Image=0, Audio=1, Document=2. `registrant == address(0)` là chưa có Work.
+- `WorkType`: Image=0, Audio=1, Document=2, Video=3 (`SUPPORTS_VIDEO = true`). `registrant == address(0)` là chưa có Work.
 - `licenses(id)` → `(fileHash, licensor, licensee, grantedAt, expiresAt, revoked)`.
 - `licenseCount` là mã cao nhất; mã hợp lệ bắt đầu từ 1. `latestLicenseId(hash, licensee)` trả mã mới nhất, không phải bằng chứng giấy phép còn hiệu lực.
 - `isLicenseValid(id)` kiểm tra tồn tại, chưa thu hồi và `block.timestamp < expiresAt`.
-- Điều kiện V1 là phần mô tả cố định của luồng cũ; bản v2 và chữ ký được lưu ngoài blockchain khi ví cấp gắn điều khoản. Bản đã lưu không bị thay thế khi sửa metadata hay cấp lại. Không có cơ chế chuyển quyền sở hữu.
+- Điều kiện V1 là phần mô tả cố định của luồng cũ; bản điều khoản chi tiết (v2 cũ bất biến, v3 mới bổ sung quyền không độc quyền, bảo toàn quyền nhân thân Điều 19/47, hạn chế huấn luyện AI và trách nhiệm vi phạm Điều 48) cùng chữ ký được lưu ngoài blockchain khi ví cấp gắn điều khoản. Bản đã lưu không bị thay thế khi sửa metadata hay cấp lại. Không có cơ chế chuyển quyền sở hữu.
 
 Không sửa tay `deployedContracts.ts`. Khi đổi contract, chạy compile/deploy, cập nhật frontend theo ABI sinh tự động. Blockchain local mất khi tắt node; PostgreSQL tồn tại riêng và cần migration bằng `yarn db:migrate`. Không xóa DB khi reset chain; bản ghi ngoài blockchain được phân biệt bằng danh tính giao dịch/block.
 
@@ -85,4 +86,4 @@ Logo, bản vẽ, hồ sơ sáng chế và nhạc là ví dụ nội dung file; 
 
 ## Phần kế thừa và phần nhóm phát triển
 
-Giữ giấy phép gốc tại `LICENCE`. Nền SE-2 cung cấp kết nối ví, hook, debug, explorer và deployment; OpenZeppelin cung cấp Ownable/Pausable. Phần nhóm bổ sung: WorkRegistry theo nghiệp vụ, xử lý ba loại file, cấp/thu hồi giấy phép, tra cứu/quản lý cá nhân, giao diện tiếng Việt, seed và kiểm thử tương ứng.
+Giữ giấy phép gốc tại `LICENCE`. Nền SE-2 cung cấp kết nối ví, hook, debug, explorer và deployment; OpenZeppelin cung cấp Ownable/Pausable. Phần nhóm bổ sung: WorkRegistry theo nghiệp vụ, xử lý bốn loại file (ảnh, âm thanh, PDF, video MP4), hồ sơ tự khai & khai báo AI/TDM, gom phiên bản, xác nhận đồng tác giả, niêm phong bản nháp, sơ đồ nguồn gốc, cấp/thu hồi giấy phép, tra cứu/in PDF, quản lý cá nhân, giao diện tiếng Việt, seed và kiểm thử tương ứng.

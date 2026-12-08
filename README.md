@@ -9,7 +9,8 @@ Hồ sơ tác phẩm có thể lưu tối đa năm link phát hành công khai t
 Trong chi tiết tác phẩm, chọn **Tạo hồ sơ phiên bản** để gom các tệp do cùng ví đăng ký. Trang hồ sơ có QR chung, link phát hành và đường dẫn đến giấy phép của từng tệp. Chọn **Mời đồng tác giả** trên phiên bản cần xác nhận. Ví được mời mở **Quản lý của tôi → Lời mời** rồi ký xác nhận vai trò cho chính phiên bản đó. Tên, vai trò và ví chỉ xuất hiện trong hồ sơ công khai sau khi ký. Ví đã gửi có thể thu hồi lời mời đang chờ.
 
 - **Niêm phong bản nháp.** Từ trang đăng ký, chọn **Niêm phong bản nháp trước khi công bố**. Ví gửi giao dịch 0 ETH về chính địa chỉ của mình để ghi dấu. Tải và giữ riêng mã mở JSON cùng tệp gốc. Có thể đối chiếu cả hai ngay trong trình duyệt. Khi đăng ký đúng tệp bằng cùng ví, chọn **Gắn mã mở niêm phong** nếu muốn công khai dấu đã ghi trước đó.
-- **Sơ đồ nguồn gốc.** Trên bản phát triển, chọn **Khai bản nguồn** và dán hash hoặc link xác minh của bản đã đăng ký trước. Nếu hai tệp thuộc hai ví, ví đăng ký bản nguồn ký trong **Quản lý của tôi → Nguồn gốc**. Quan hệ đã ký xuất hiện trên trang chi tiết và hồ sơ phiên bản liên quan.
+- **Sơ đồ nguồn gốc.** Trên bản phát triển, chọn **Khai bản nguồn** và dán hash hoặc link xác minh của bản đã đăng ký trước. Nếu hai tệp thuộc hai ví, ví đăng ký bản nguồn ký trong **Quản lý của tôi → Nguồn gốc** (có thể thu hồi hoặc từ chối khi đang chờ). Quan hệ đã ký xuất hiện trên trang chi tiết và hồ sơ phiên bản liên quan.
+- **Minh bạch AI và bảo lưu huấn luyện AI.** Hồ sơ tác phẩm tự khai hỗ trợ khai báo mức độ sử dụng AI (không dùng AI, AI hỗ trợ có đóng góp sáng tạo quyết định của con người, hoặc nội dung AI tự động tạo kèm cảnh báo không phát sinh quyền tác giả theo Điều 5a Nghị định 134/2026/NĐ-CP) và tuyên bố chính sách huấn luyện AI / TDM opt-out (khoản 5 Điều 7 Luật SHTT sửa đổi 131/2025/QH15).
 
 ## Phạm vi local và phương án triển khai
 
@@ -81,7 +82,7 @@ Seed dừng nếu contract đã có giấy phép để giữ dữ liệu hiện 
 1. **Đăng ký:** kết nối ví đúng mạng → chọn tệp → nhập đầy đủ tên, tóm tắt, ngày hoàn thành, người sáng tác, chủ sở hữu và căn cứ quyền → kiểm tra hồ sơ → xác nhận kê khai/công khai và đăng nhập SIWE → lưu hồ sơ nháp chuẩn bị → ký giao dịch → đối chiếu receipt và hoàn tất hồ sơ. Mỗi nội dung chuẩn bị khác nhau có mã `preparationId` riêng; bước hoàn tất dùng đúng mã này để tránh lấy nhầm hồ sơ giữa các tab. Sau receipt, server đối chiếu ví/hash/metadata và lưu hồ sơ công khai. Nếu lưu lỗi hoặc chờ giao dịch bị ngắt, dùng **Đối chiếu giao dịch và lưu hồ sơ**; không đăng ký lần hai. Có thể khôi phục bằng mã giao dịch, hash tệp và mã hồ sơ chuẩn bị tại cuối trang; khôi phục cũ không có mã chỉ tự chọn khi có đúng một hồ sơ nháp phù hợp. File trùng bị chặn dù dùng ví khác.
 2. **Tác phẩm:** tìm theo tên/ví/hash, lọc loại hoặc ví của tôi, phân trang 10 bản ghi. Tìm/lọc áp dụng trên toàn tập bản ghi đã đọc.
 3. **Xác minh:** chọn file hoặc nhập hash; không cần ví. Nút Xem bản ghi mở `/works/verify?hash=...`, giữ tương thích đường dẫn bàn giao.
-4. **Cấp phép:** trong chi tiết, ví đăng ký nhập người nhận và hạn theo giờ Việt Nam, mặc định 30 ngày. Đăng nhập SIWE, bấm **Kiểm tra giấy phép**, xác nhận thẩm quyền rồi ký để lưu bản điều khoản v2. Nếu giao dịch đã thành công nhưng lưu điều khoản lỗi, mở thẻ giấy phép và gắn lại điều khoản. Ví nhận đăng nhập, đọc bản đã lưu, đánh dấu đồng ý rồi ký chấp thuận.
+4. **Cấp phép:** trong chi tiết, ví đăng ký nhập người nhận và hạn theo giờ Việt Nam, mặc định 30 ngày. Đăng nhập SIWE, bấm **Kiểm tra giấy phép**, xác nhận thẩm quyền rồi ký để lưu bản điều khoản v3 (không độc quyền, bảo toàn quyền nhân thân Điều 19/47, cấm huấn luyện AI nếu không có thỏa thuận riêng, trách nhiệm vi phạm Điều 48; các bản v2 đã lưu trước đó vẫn giữ nguyên bất biến). Nếu giao dịch đã thành công nhưng lưu điều khoản lỗi, mở thẻ giấy phép và gắn lại điều khoản. Ví nhận đăng nhập, đọc bản đã lưu, đánh dấu đồng ý rồi ký chấp thuận.
 5. **Quản lý của tôi:** xem tác phẩm, giấy phép đã nhận và vào Hồ sơ của tôi để tạo hồ sơ tác giả hoặc tổ chức. Trong chi tiết tác phẩm, ví đăng ký có thể bổ sung vai trò, căn cứ quyền và liên kết YouTube, Spotify hoặc SoundCloud. Các trường công khai được gắn nhãn tự khai.
 6. **Thu hồi:** ví đăng ký xác nhận thu hồi; người nhận thấy trạng thái cập nhật. Sau hết hạn/thu hồi, cấp lại sinh mã mới và giữ lịch sử.
 7. **Chia sẻ:** trong chi tiết tác phẩm, mở Chia sẻ trang xác minh để lấy QR hoặc sao chép liên kết. Người nhận không cần ví để tra cứu. URL localhost chỉ mở được trên máy đang chạy app.
@@ -97,7 +98,7 @@ Chỉ ví đăng ký được cấp/thu hồi, admin không làm thay. Mỗi c�
 | --- | --- |
 | Contract/test | `packages/hardhat/contracts/WorkRegistry.sol`, `packages/hardhat/test` |
 | Deploy và seed | `packages/hardhat/deploy`, `packages/hardhat/scripts/seed_demo.ts` |
-| Route nghiệp vụ | `packages/nextjs/app/works`, `packages/nextjs/app/my` |
+| Route nghiệp vụ | `packages/nextjs/app/works` (gồm `register`, `verify`, `seals`, `groups/[id]`), `packages/nextjs/app/my` (gồm `profile`), `packages/nextjs/app/licenses/[id]` |
 | Component nghiệp vụ | `packages/nextjs/components/works`, `packages/nextjs/components/licenses` |
 | Hook nghiệp vụ | `packages/nextjs/hooks/works`, `packages/nextjs/hooks/licenses` |
 | File/hash và quy tắc thuần | `packages/nextjs/utils` |
@@ -105,7 +106,7 @@ Chỉ ví đăng ký được cấp/thu hồi, admin không làm thay. Mỗi c�
 | API hồ sơ, SIWE, điều khoản | packages/nextjs/app/api/copyright và packages/nextjs/services/copyright |
 | Schema, migration và seed | packages/nextjs/db |
 
-`works(hash)` trả `(registrant, registeredAt, title, description, workType)`; ví rỗng là chưa có bản ghi. `Image=0`, `Audio=1`, `Document=2`. Tên 1–256 byte UTF-8, mô tả 0–2048 byte UTF-8.
+`works(hash)` trả `(registrant, registeredAt, title, description, workType)`; ví rỗng là chưa có bản ghi. `Image=0`, `Audio=1`, `Document=2`, `Video=3` (`SUPPORTS_VIDEO = true`). Tên 1–256 byte UTF-8, mô tả 0–2048 byte UTF-8.
 
 `licenses(id)` trả `(fileHash, licensor, licensee, grantedAt, expiresAt, revoked)`. Mã bắt đầu từ 1. `latestLicenseId(hash, licensee)` trả mã mới nhất; dùng `isLicenseValid(id)` để kiểm tra hiệu lực. Timestamp là Unix **giây**, đọc bằng bigint; giao diện dùng giờ Việt Nam và thời gian blockchain, không dùng riêng đồng hồ máy để xác định hiệu lực.
 
