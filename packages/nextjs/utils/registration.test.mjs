@@ -1,4 +1,5 @@
 import { registrationSchema } from "./copyrightDetails.ts";
+import { CURRENT_TERMS } from "./licenseTerms.ts";
 import { submitRegistration } from "./registrationFlow.ts";
 import {
   readRegistrationRecoveries,
@@ -44,8 +45,32 @@ test("Registration requires author, owner, creation date, summary and explicit d
       { parties: [payload.details.parties[1]] },
     ].map(details => ({ ...payload, details: { ...payload.details, ...details } })),
     { ...payload, title: "ấ".repeat(100) },
+    { ...payload, details: { ...payload.details, aiUsage: "assisted", aiDisclosure: "" } },
+    { ...payload, details: { ...payload.details, aiUsage: "invalid" } },
+    { ...payload, details: { ...payload.details, aiTrainingPolicy: "invalid" } },
   ])
     assert.equal(registrationSchema.safeParse(candidate).success, false);
+  const assisted = registrationSchema.safeParse({
+    ...payload,
+    details: {
+      ...payload.details,
+      aiUsage: "assisted",
+      aiDisclosure: "Con người lên bố cục, chọn lọc và biên tập hậu kỳ.",
+      aiTrainingPolicy: "disallow",
+    },
+  });
+  assert.equal(assisted.success, true);
+  assert.equal(assisted.data.details.aiUsage, "assisted");
+  assert.equal(assisted.data.details.aiTrainingPolicy, "disallow");
+  const generated = registrationSchema.safeParse({
+    ...payload,
+    details: { ...payload.details, aiUsage: "generated", aiDisclosure: "" },
+  });
+  assert.equal(generated.success, true);
+  assert.equal(CURRENT_TERMS.version, 3);
+  assert.match(CURRENT_TERMS.content, /huấn luyện.*AI/i);
+  assert.match(CURRENT_TERMS.content, /quyền nhân thân/i);
+  assert.match(CURRENT_TERMS.content, /bồi thường/i);
 });
 
 test("Impossible creation and publication dates return the format expected by the form", () => {
