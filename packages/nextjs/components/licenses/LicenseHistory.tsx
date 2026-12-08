@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { transactionUrl } from "~~/copyright.config";
 import { formatVietnamTimestamp } from "~~/utils/licenses";
 
 export type LicenseHistoryEvent = {
@@ -33,7 +34,7 @@ export function LicenseHistory({ events }: { events: LicenseHistoryEvent[] }) {
                 {event.transactionHash && (
                   <Link
                     className="link mt-2 block break-all text-xs font-mono"
-                    href={`/blockexplorer/transaction/${event.transactionHash}`}
+                    href={transactionUrl(event.transactionHash)}
                   >
                     {event.transactionHash}
                   </Link>

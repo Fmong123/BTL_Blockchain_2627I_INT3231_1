@@ -1,8 +1,23 @@
-import type { WorkDetails } from "~~/utils/copyrightDetails";
+import type { AiTrainingPolicy, AiUsage, WorkDetails } from "~~/utils/copyrightDetails";
 
-export function editableWorkDetails<T extends Record<keyof WorkDetails, unknown>>(
+type CoreDetails = Omit<WorkDetails, "releaseUrls" | "aiUsage" | "aiDisclosure" | "aiTrainingPolicy">;
+type OptionalDetails = {
+  releaseUrls?: string[] | null;
+  experienceUrl?: string;
+  aiUsage?: AiUsage | string | null;
+  aiDisclosure?: string | null;
+  aiTrainingPolicy?: AiTrainingPolicy | string | null;
+};
+export type StoredWorkDetails = CoreDetails & OptionalDetails;
+
+export function editableWorkDetails<T extends Record<keyof CoreDetails, unknown> & OptionalDetails>(
   details: T,
-): Pick<T, keyof WorkDetails> {
+): Pick<T, keyof CoreDetails> & {
+  releaseUrls: string[];
+  aiUsage: AiUsage;
+  aiDisclosure: string;
+  aiTrainingPolicy: AiTrainingPolicy;
+} {
   return {
     category: details.category,
     language: details.language,
@@ -11,6 +26,9 @@ export function editableWorkDetails<T extends Record<keyof WorkDetails, unknown>
     parties: details.parties,
     basis: details.basis,
     certificate: details.certificate,
-    experienceUrl: details.experienceUrl,
+    releaseUrls: details.releaseUrls ?? (details.experienceUrl ? [details.experienceUrl] : []),
+    aiUsage: (details.aiUsage as AiUsage | null | undefined) ?? "unspecified",
+    aiDisclosure: details.aiDisclosure ?? "",
+    aiTrainingPolicy: (details.aiTrainingPolicy as AiTrainingPolicy | null | undefined) ?? "unspecified",
   };
 }

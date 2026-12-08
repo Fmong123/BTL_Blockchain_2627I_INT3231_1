@@ -15,6 +15,7 @@ import {
 import { CURRENT_TERMS } from "~~/utils/licenseTerms";
 import { LICENSE_TERMS, formatVietnamTimestamp } from "~~/utils/licenses";
 import type { License } from "~~/utils/licenses";
+import { getParsedError } from "~~/utils/scaffold-eth";
 
 export type LicenseTerms = {
   version: number;
@@ -57,7 +58,7 @@ export function LicenseTermsPanel({
   expanded?: boolean;
   grantBlockHash?: string;
 }) {
-  const path = "terms?tx=" + tx + "&id=" + license.id;
+  const path = "terms?tx=" + tx + "&id=" + license.id + (grantBlockHash ? "&block=" + grantBlockHash : "");
   const { address } = useAccount();
   const issuer = address?.toLowerCase() === license.licensor.toLowerCase();
   const recipient = address?.toLowerCase() === license.licensee.toLowerCase();
@@ -81,7 +82,7 @@ export function LicenseTermsPanel({
         ? "Đã chấp thuận"
         : terms
           ? "Chưa chấp thuận"
-          : "Chưa lưu điều khoản";
+          : "Đã cấp · Chờ lưu điều khoản";
   async function submit() {
     if (terms && readHash !== terms.termsHash) return;
     setBusy(true);
@@ -95,14 +96,17 @@ export function LicenseTermsPanel({
       }
       await query.refetch({ throwOnError: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không lưu được điều khoản.");
+      setError(getParsedError(err));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <details className="bqs-terms-panel border border-base-300 rounded-box" open={expanded || undefined}>
+    <details
+      className="bqs-terms-panel border border-base-300 rounded-box"
+      open={expanded || (issuer && query.isSuccess && !terms) || undefined}
+    >
       <summary>
         <span className="bqs-terms-heading">
           <DocumentTextIcon aria-hidden="true" />
@@ -219,11 +223,7 @@ export function LicenseTermsPanel({
                   ) : (
                     <PencilSquareIcon className="h-4 w-4" aria-hidden="true" />
                   )}
-                  {busy
-                    ? "Đang xử lý…"
-                    : terms
-                      ? "Ký chấp thuận điều khoản"
-                      : "Gắn điều khoản v" + CURRENT_TERMS.version}
+                  {busy ? "Đang xử lý…" : terms ? "Ký chấp thuận điều khoản" : "Lưu điều khoản của lần cấp này"}
                 </button>
               ) : (
                 <WalletSession />

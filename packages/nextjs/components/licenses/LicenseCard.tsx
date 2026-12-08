@@ -106,8 +106,9 @@ export function LicenseCard({
             className="rounded-box border border-warning p-4"
           >
             <p className="mt-0 text-sm">
-              Thu hồi giấy phép #{license.id.toString()}? Thao tác được ghi công khai và không thể hoàn tác. Bạn có thể
-              cấp giấy phép mới sau đó.
+              Thu hồi giấy phép #{license.id.toString()}? Thao tác được ghi công khai và không thể hoàn tác. Chỉ nên thu
+              hồi trước hạn khi có căn cứ chấm dứt hợp lệ theo thỏa thuận hoặc pháp luật. Bạn có thể cấp giấy phép mới
+              sau đó.
             </p>
             <div className="bqs-actions">
               <button className="btn btn-outline btn-sm" disabled={busy} onClick={() => setConfirm(false)}>

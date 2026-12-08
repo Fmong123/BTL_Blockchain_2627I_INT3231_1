@@ -25,8 +25,11 @@ export function endpoint(action: (request: Request) => Promise<unknown>) {
     const headers = { "Cache-Control": "no-store" };
     try {
       if (!process.env.DATABASE_URL) throw new ApiError(503, "Chưa cấu hình cơ sở dữ liệu hồ sơ.");
-      if (request.method !== "GET" && request.headers.get("origin") !== appOrigin().origin) {
-        throw new ApiError(403, "Nguồn yêu cầu không hợp lệ.");
+      if (request.method !== "GET") {
+        const origin = appOrigin().origin;
+        if (request.headers.get("origin") !== origin) {
+          throw new ApiError(403, `Địa chỉ đang mở không khớp cấu hình. Hãy mở ứng dụng tại ${origin} rồi thử lại.`);
+        }
       }
       return Response.json(await action(request), { headers });
     } catch (error) {

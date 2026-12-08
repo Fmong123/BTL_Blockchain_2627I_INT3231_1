@@ -4,7 +4,16 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { Pool } from "pg";
-import { createPublicClient, createWalletClient, http, keccak256, stringToHex } from "viem";
+import {
+  concatHex,
+  createPublicClient,
+  createWalletClient,
+  encodeAbiParameters,
+  http,
+  keccak256,
+  sha256,
+  stringToHex,
+} from "viem";
 import { mnemonicToAccount } from "viem/accounts";
 import { hardhat } from "viem/chains";
 import { parseSiweMessage } from "viem/siwe";
@@ -37,6 +46,22 @@ const localDeployment = Object.entries(deployedContracts).find(([id]) => Number(
 if (!localDeployment) throw new Error("Deploy WorkRegistry locally before running isolated integration tests.");
 const { address, abi } = localDeployment;
 const db = new Pool({ connectionString: databaseUrl });
+
+async function sealFile(fileHash: `0x${string}`) {
+  const salt = ("0x" + randomBytes(32).toString("hex")) as `0x${string}`;
+  const data = concatHex([
+    stringToHex("BQS-SEAL-V1:"),
+    sha256(
+      encodeAbiParameters(
+        [{ type: "uint256" }, { type: "address" }, { type: "bytes32" }, { type: "bytes32" }],
+        [BigInt(hardhat.id), issuer.address, fileHash, salt],
+      ),
+    ),
+  ]);
+  const transactionHash = await walletClient.sendTransaction({ to: issuer.address, value: 0n, data });
+  await publicClient.waitForTransactionReceipt({ hash: transactionHash });
+  return { version: 1, chainId: hardhat.id, wallet: issuerAddress, fileHash, salt, transactionHash };
+}
 
 async function api(
   path: string,
@@ -159,6 +184,9 @@ try {
   console.log("PASS: profile persistence, wallet binding and public field allowlist");
 
   const fileHash = ("0x" + randomBytes(32).toString("hex")) as `0x${string}`;
+  const privateProof = await sealFile(fileHash);
+  const sealPath = "seals?hash=" + fileHash;
+  assert.equal((await api(sealPath, 200)).data.seal, null);
   const workPath = "work?hash=" + fileHash;
   const grantWork = await walletClient.writeContract({
     address,
@@ -167,6 +195,17 @@ try {
     args: [fileHash, "Tác phẩm thử nghiệm", "", 0],
   });
   await publicClient.waitForTransactionReceipt({ hash: grantWork });
+  assert.equal((await api(sealPath, 200)).data.seal, null);
+  await api("seals", 400, { ...a, method: "PUT", body: { ...privateProof, chainId: 1 } });
+  await api("seals", 403, { ...b, method: "PUT", body: privateProof });
+  await api("seals", 409, { ...a, method: "PUT", body: { ...privateProof, salt: "0x" + "42".repeat(32) } });
+  await api("seals", 409, { ...a, method: "PUT", body: await sealFile(fileHash) });
+  await api("seals", 200, { ...a, method: "PUT", body: privateProof });
+  await api("seals", 200, { ...a, method: "PUT", body: privateProof });
+  assert.deepEqual((await api(sealPath, 200)).data.seal.proof, privateProof);
+  console.log(
+    "PASS: sealed before registration, wrong wallet/network/salt and late seal rejection, voluntary publication",
+  );
   const details = {
     category: "Logo / thiết kế",
     language: "Tiếng Việt",
@@ -174,11 +213,15 @@ try {
     publicationDate: "",
     parties: [
       { name: "Tác giả A", role: "Người sáng tác" },
+      { name: "Chủ quyền A", role: "Chủ sở hữu quyền" },
       { name: "Đại diện B", role: "Đại diện / quản lý" },
     ],
     basis: "Tự sáng tạo",
     certificate: "",
     experienceUrl: "https://youtu.be/dQw4w9WgXcQ?t=30",
+    aiUsage: "assisted",
+    aiDisclosure: "Con người lên ý tưởng gốc và chỉnh sửa hậu kỳ.",
+    aiTrainingPolicy: "disallow",
   };
   await api(workPath, 403, { ...b, method: "PUT", body: details });
   await api(workPath, 400, {
@@ -187,8 +230,229 @@ try {
     body: { ...details, experienceUrl: "https://youtube.com.example.invalid/watch?v=dQw4w9WgXcQ" },
   });
   await api(workPath, 200, { ...a, method: "PUT", body: details });
-  assert.equal((await api(workPath, 200)).data.details.experienceUrl, "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
-  console.log("PASS: work registration event check, authorization and normalized experience URL");
+  await api(workPath, 400, {
+    ...a,
+    method: "PUT",
+    body: { ...details, parties: [details.parties[0]] },
+  });
+  const youtube = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+  assert.deepEqual((await api(workPath, 200)).data.details.releaseUrls, [youtube]);
+  const historyPath = workPath + "&history=1";
+  await api(historyPath, 401);
+  await api(historyPath, 403, b);
+  await api(workPath, 200, { ...a, method: "PUT", body: details });
+  const firstHistory = (await api(historyPath, 200, a)).data.history;
+  assert.equal(firstHistory.length, 1);
+  assert.equal(firstHistory[0].editor, issuerAddress);
+  const currentReleaseUrls = [
+    youtube,
+    "https://open.spotify.com/track/0123456789ABCDEFGHIJKL",
+    "https://soundcloud.com/bqs-demo/bai-nhac",
+  ];
+  await api(workPath, 200, { ...a, method: "PUT", body: { ...details, releaseUrls: currentReleaseUrls } });
+  assert.deepEqual((await api(workPath, 200)).data.details.releaseUrls, currentReleaseUrls);
+  const releaseHistory = (await api(historyPath, 200, a)).data.history;
+  assert.deepEqual(
+    releaseHistory.map((item: { details: { releaseUrls: string[] } }) => item.details.releaseUrls),
+    [currentReleaseUrls, [youtube]],
+  );
+  console.log("PASS: work dossier authorization, release URLs and revision history");
+
+  const versionHash = ("0x" + randomBytes(32).toString("hex")) as `0x${string}`;
+  const otherOwnerHash = ("0x" + randomBytes(32).toString("hex")) as `0x${string}`;
+  const versionTx = await walletClient.writeContract({
+    address,
+    abi,
+    functionName: "registerWork",
+    args: [versionHash, "Bản phối kiểm thử", "", 1],
+  });
+  await publicClient.waitForTransactionReceipt({ hash: versionTx });
+  const otherOwnerClient = createWalletClient({ account: recipient, chain: hardhat, transport: http(rpc.href) });
+  const otherOwnerTx = await otherOwnerClient.writeContract({
+    address,
+    abi,
+    functionName: "registerWork",
+    args: [otherOwnerHash, "Bản của ví nhận", "", 2],
+  });
+  await publicClient.waitForTransactionReceipt({ hash: otherOwnerTx });
+  const groupBody = { fileHash, title: "Hồ sơ phiên bản kiểm thử" };
+  await api("groups", 401, { method: "POST", body: groupBody });
+  await api("groups", 403, { ...b, method: "POST", body: groupBody });
+  const { id: groupId } = (await api("groups", 200, { ...a, method: "POST", body: groupBody })).data;
+  await api("groups", 409, { ...a, method: "POST", body: groupBody });
+  await api("groups", 403, { ...b, method: "PUT", body: { id: groupId, fileHash: otherOwnerHash } });
+  await api("groups", 403, { ...a, method: "PUT", body: { id: groupId, fileHash: otherOwnerHash } });
+  const add = { ...a, method: "PUT", body: { id: groupId, fileHash: versionHash } };
+  await Promise.all([api("groups", 200, add), api("groups", 200, add)]);
+  const group = (await api("groups?id=" + groupId, 200)).data.group;
+  assert.deepEqual(
+    group.versions.map((version: { fileHash: string }) => version.fileHash),
+    [fileHash, versionHash],
+  );
+  assert.deepEqual(group.versions[0].releaseUrls, currentReleaseUrls);
+  assert.equal((await api("groups?hash=" + versionHash, 200)).data.group.id, groupId);
+  assert.equal((await api("groups?hash=" + otherOwnerHash, 200)).data.group, null);
+  const staleBlock = "0x" + randomBytes(32).toString("hex");
+  const previousVersion = await db.query(
+    "SELECT block_hash FROM work_group_versions WHERE group_id = $1 AND file_hash = $2",
+    [groupId, versionHash],
+  );
+  await db.query("UPDATE work_group_versions SET block_hash = $1 WHERE group_id = $2 AND file_hash = $3", [
+    staleBlock,
+    groupId,
+    versionHash,
+  ]);
+  assert.equal((await api("groups?hash=" + versionHash, 200)).data.group, null);
+  assert.equal((await api("groups?id=" + groupId, 200)).data.group.versions.length, 1);
+  await db.query("UPDATE work_group_versions SET block_hash = $1 WHERE group_id = $2 AND file_hash = $3", [
+    previousVersion.rows[0].block_hash,
+    groupId,
+    versionHash,
+  ]);
+
+  const sameOwnerOrigin = { sourceHash: fileHash, targetHash: versionHash, kind: "remix" };
+  const crossWalletOrigin = { sourceHash: versionHash, targetHash: otherOwnerHash, kind: "recording" };
+  const graphPath = "origins?group=" + groupId;
+  const prepare = (body: typeof sameOwnerOrigin, session: typeof a) =>
+    api("origins", 200, { ...session, method: "PUT", body });
+  await api("origins", 403, { ...a, method: "PUT", body: crossWalletOrigin });
+  await api("origins", 409, {
+    ...a,
+    method: "PUT",
+    body: { ...sameOwnerOrigin, sourceHash: versionHash, targetHash: fileHash },
+  });
+  await api("origins", 400, { ...a, method: "PUT", body: { ...sameOwnerOrigin, targetHash: fileHash } });
+  const { data: sameOwner } = await prepare(sameOwnerOrigin, a);
+  const firstOrigin = (
+    await api("origins", 200, {
+      ...a,
+      method: "POST",
+      body: { ...sameOwnerOrigin, signature: await issuer.signMessage({ message: sameOwner.message }) },
+    })
+  ).data;
+  assert.equal(firstOrigin.confirmed, true);
+  const { data: crossWallet } = await prepare(crossWalletOrigin, b);
+  const signedOrigin = {
+    ...crossWalletOrigin,
+    signature: await recipient.signMessage({ message: crossWallet.message }),
+  };
+  await api("origins", 401, { ...b, method: "POST", body: { ...signedOrigin, kind: "edit" } });
+  const pendingOrigin = (await api("origins", 200, { ...b, method: "POST", body: signedOrigin })).data;
+  assert.equal(pendingOrigin.confirmed, false);
+  assert.equal((await api("origins", 200, { ...b, method: "POST", body: signedOrigin })).data.id, pendingOrigin.id);
+  assert.deepEqual(
+    (await api(graphPath, 200)).data.origins.map(row => row.id),
+    [firstOrigin.id],
+  );
+  await api("origins?mine=1", 401);
+  const [requestOrigin] = (await api("origins?mine=1", 200, a)).data.origins;
+  assert.equal(requestOrigin.id, pendingOrigin.id);
+  assert.equal((await api("origins?mine=1", 200, b)).data.origins[0].approvalMessage, undefined);
+  const approval = {
+    id: pendingOrigin.id,
+    signature: await issuer.signMessage({ message: requestOrigin.approvalMessage }),
+  };
+  await api("origins", 403, { ...b, method: "POST", body: approval });
+  await api("origins", 401, { ...a, method: "POST", body: { ...approval, signature: signedOrigin.signature } });
+  await api("origins", 200, { ...a, method: "POST", body: approval });
+  assert.deepEqual((await api("origins?mine=1", 200, a)).data.origins, []);
+  assert.equal((await api("origins?hash=" + otherOwnerHash, 200)).data.origins[0].sourceHash, versionHash);
+  assert.deepEqual(
+    (await api(graphPath, 200)).data.origins.map(row => row.id).sort(),
+    [firstOrigin.id, pendingOrigin.id].sort(),
+  );
+  const cancelableOrigin = { sourceHash: fileHash, targetHash: otherOwnerHash, kind: "adaptation" };
+  const { data: cancelablePrepared } = await prepare(cancelableOrigin, b);
+  const cancelablePending = (
+    await api("origins", 200, {
+      ...b,
+      method: "POST",
+      body: { ...cancelableOrigin, signature: await recipient.signMessage({ message: cancelablePrepared.message }) },
+    })
+  ).data;
+  await api("origins", 200, { ...b, method: "DELETE", body: { id: cancelablePending.id } });
+  await api("origins", 404, { ...a, method: "DELETE", body: { id: cancelablePending.id } });
+  await api("origins", 404, { ...a, method: "DELETE", body: { id: pendingOrigin.id } });
+  console.log(
+    "PASS: directed provenance, single wallet and dual wallet signatures, private requests, cancellation and group graph",
+  );
+
+  const invite = { fileHash, recipient: b.wallet, name: "Cộng tác viên thử", role: "Dựng MV" };
+  await api("credits", 403, { ...b, method: "PUT", body: { ...invite, recipient: a.wallet } });
+  await api("credits", 400, { ...a, method: "PUT", body: { ...invite, role: "Dựng\nMV" } });
+  const { credit: pending } = (await api("credits", 200, { ...a, method: "PUT", body: invite })).data;
+  const { credit: duplicate } = (await api("credits", 200, { ...a, method: "PUT", body: invite })).data;
+  assert.equal(duplicate.id, pending.id);
+  assert.equal(pending.signer, null);
+  assert.equal(pending.confirmedAt, null);
+  const { credit: second } = (
+    await api("credits", 200, { ...a, method: "PUT", body: { ...invite, fileHash: versionHash } })
+  ).data;
+  const creditPath = "credits?hash=" + fileHash;
+  await api(creditPath + "&mine=1", 401);
+  await api(creditPath + "&manage=1", 401);
+  assert.deepEqual((await api(creditPath, 200)).data, { credits: [], hasPending: true });
+  assert.deepEqual((await api(creditPath + "&manage=1", 200, b)).data.credits, []);
+  assert.equal((await api(creditPath + "&manage=1", 200, a)).data.credits[0].name, invite.name);
+  const incoming = (await api("credits?inbox=1", 200, b)).data.invitations;
+  assert.equal(incoming.length, 2);
+  assert.deepEqual((await api("credits?inbox=1", 200, a)).data.invitations, []);
+  const [mine] = (await api(creditPath + "&mine=1", 200, b)).data.invitations;
+  assert.ok(mine.message.includes(fileHash) && mine.message.includes(grantWork) && mine.message.includes("Dựng MV"));
+  const confirmation = { id: mine.id, signature: await recipient.signMessage({ message: mine.message }) };
+  await api("credits", 403, { ...a, method: "POST", body: confirmation });
+  await api("credits", 401, { ...b, method: "POST", body: { ...confirmation, id: second.id } });
+  await api("credits", 401, {
+    ...b,
+    method: "POST",
+    body: {
+      ...confirmation,
+      signature: await recipient.signMessage({ message: mine.message.replace("Dựng MV", "Sáng tác") }),
+    },
+  });
+  await api("credits", 200, { ...b, method: "POST", body: confirmation });
+  const publicCredit = (await api(creditPath, 200)).data.credits[0];
+  assert.equal(publicCredit.signer, b.wallet.toLowerCase());
+  assert.ok(publicCredit.confirmedAt);
+  assert.ok(!("message" in publicCredit) && !("signature" in publicCredit));
+  const replay = (await api("credits", 200, { ...b, method: "POST", body: confirmation })).data.credit;
+  assert.equal(replay.confirmedAt, publicCredit.confirmedAt);
+  await api("credits", 404, { ...a, method: "DELETE", body: { id: pending.id } });
+  await api("credits", 404, { ...b, method: "DELETE", body: { id: second.id } });
+  await api("credits", 200, { ...a, method: "DELETE", body: { id: second.id } });
+  assert.deepEqual((await api("credits?hash=" + versionHash, 200)).data, { credits: [], hasPending: false });
+  await api("credits", 404, { ...b, method: "POST", body: { ...confirmation, id: second.id } });
+  console.log("PASS: grouped versions, stale block filtering, private pending credits, confirmation and withdrawal");
+
+  const paginationIds: string[] = [];
+  for (let i = 0; i < 21; i++) {
+    const { data } = await api("credits", 200, {
+      ...a,
+      method: "PUT",
+      body: { ...invite, fileHash: i === 20 ? fileHash : versionHash, role: "Vai trò kiểm thử " + i },
+    });
+    paginationIds.push(data.credit.id);
+  }
+  // IDs break ties when several invitations have the exact same timestamp.
+  await db.query("UPDATE work_credits SET created_at = $1 WHERE id = ANY($2::uuid[])", [
+    "2026-01-01T00:00:00.123456Z",
+    paginationIds,
+  ]);
+  const inboxPath = "credits?inbox=1";
+  const { data: firstInboxPage } = await api(inboxPath, 200, b);
+  assert.equal(firstInboxPage.invitations.length, 20);
+  assert.ok(firstInboxPage.nextCursor);
+  const earlier = inboxPath + "&before=" + encodeURIComponent(firstInboxPage.nextCursor);
+  // Pagination remains valid when the cursor row is removed between requests.
+  await api("credits", 200, { ...a, method: "DELETE", body: { id: firstInboxPage.invitations.at(-1).id } });
+  const { data: secondInboxPage } = await api(earlier, 200, b);
+  assert.equal(secondInboxPage.invitations.length, 1);
+  assert.equal(secondInboxPage.nextCursor, null);
+  assert.deepEqual(
+    [...firstInboxPage.invitations, ...secondInboxPage.invitations].map(item => item.id).sort(),
+    paginationIds.sort(),
+  );
+  console.log("PASS: invitation inbox pagination with tied timestamps and a withdrawn cursor row");
 
   const registrationHash = ("0x" + randomBytes(32).toString("hex")) as `0x${string}`;
   const registrationBody = {
@@ -210,8 +474,14 @@ try {
   await api("registration", 400, { ...a, method: "PUT", body: { ...registrationBody, rightsConfirmed: false } });
   await api("registration", 409, { ...a, method: "PUT", body: { ...registrationBody, fileHash } });
   await api("registration", 200, { ...a, method: "PUT", body: registrationBody });
-  // A pending draft created before migration 0002 can still be completed without an ID.
-  await db.query("UPDATE registration_drafts SET preparation_id = 'legacy' WHERE file_hash = $1", [registrationHash]);
+  // Drafts can predate both preparation IDs and the release URL array.
+  await db.query(
+    `UPDATE registration_drafts
+     SET preparation_id = 'legacy',
+         payload = jsonb_set(payload, '{details}', ((payload->'details') - 'releaseUrls'::text) || $2::jsonb)
+     WHERE file_hash = $1`,
+    [registrationHash, JSON.stringify({ experienceUrl: youtube })],
+  );
   assert.equal((await api("work?hash=" + registrationHash, 200)).data.details, null);
   assert.equal(
     (await db.query("SELECT count(*) FROM registration_drafts WHERE file_hash = $1", [registrationHash])).rows[0].count,
@@ -239,6 +509,7 @@ try {
   await api("registration", 409, { ...a, method: "POST", body: { fileHash: mismatchHash, txHash: mismatchTx } });
   const completed = (await api("registration", 200, { ...a, method: "POST", body: completion })).data;
   assert.equal(completed.details.basis, registrationBody.details.basis);
+  assert.deepEqual(completed.details.releaseUrls, [youtube]);
   assert.equal(completed.fileHash, registrationHash);
   assert.equal(
     (await api("registration", 200, { ...a, method: "POST", body: completion })).data.details.blockHash,
@@ -373,10 +644,15 @@ try {
   }
   const first = await grant();
   assert.equal((await api(first.path, 200)).data.terms, null);
-  const version = { version: 2 };
+  const grantReceipt = await publicClient.getTransactionReceipt({ hash: first.tx });
+  const pinnedPath = first.path + "&block=" + grantReceipt.blockHash;
+  const evidencePath = pinnedPath + "&evidence=1";
+  const version = { version: 3 };
+  await api(first.path, 409, { ...a, method: "PUT", body: { version: 2 } });
   await api(first.path, 403, { ...b, method: "PUT", body: version });
   await api("terms?tx=" + grantWork + "&id=" + first.id, 404);
-  await api("terms?tx=" + first.tx, 200, { ...a, method: "PUT", body: version });
+  await api(first.path + "&block=0x" + "00".repeat(32), 409, { ...a, method: "PUT", body: version });
+  await api(pinnedPath, 200, { ...a, method: "PUT", body: version });
   const terms = (await api(first.path, 200)).data.terms;
   assert.equal(terms.termsHash, keccak256(stringToHex(terms.content)));
   const signature = await recipient.signMessage({ message: terms.message });
@@ -387,8 +663,28 @@ try {
     (await api(first.path, 200, { ...b, method: "POST", body: { signature } })).data.terms.acceptedAt,
     accepted.acceptedAt,
   );
-  await api(workPath, 200, { ...a, method: "PUT", body: { ...details, basis: "Cập nhật hồ sơ sau khi ký" } });
+  await api(workPath, 200, {
+    ...a,
+    method: "PUT",
+    body: { ...details, releaseUrls: currentReleaseUrls, basis: "Cập nhật hồ sơ sau khi ký" },
+  });
   assert.deepEqual((await api(first.path, 200)).data.terms, accepted);
+  const history = (await api(historyPath, 200, a)).data.history;
+  assert.deepEqual(
+    history.map((row: { details: { basis: string } }) => row.details.basis),
+    ["Cập nhật hồ sơ sau khi ký", details.basis, details.basis],
+  );
+  assert.deepEqual(history[0].details.releaseUrls, currentReleaseUrls);
+  await api(evidencePath, 401);
+  const evidence = (await api(evidencePath, 200, b)).data;
+  assert.equal(evidence.grant.blockHash, grantReceipt.blockHash);
+  assert.equal(evidence.terms.signature, signature);
+  assert.equal(evidence.terms.signedMessage, terms.message);
+  assert.equal(
+    await publicClient.verifyMessage({ address: recipient.address, message: evidence.terms.signedMessage, signature }),
+    true,
+  );
+  assert.deepEqual((await api("health", 200)).data, { blockchain: "ready", profiles: "ready" });
 
   const revoked = await walletClient.writeContract({ address, abi, functionName: "revokeLicense", args: [first.id] });
   await publicClient.waitForTransactionReceipt({ hash: revoked });

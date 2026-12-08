@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useScaffoldContract, useScaffoldEventHistory } from "~~/hooks/scaffold-eth";
 import { useTargetNetwork } from "~~/hooks/scaffold-eth";
+import { isWorkType } from "~~/utils/workFiles";
 import type { RegisteredWork } from "~~/utils/works";
 
 export function useRegisteredWorks() {
@@ -17,7 +18,7 @@ export function useRegisteredWorks() {
       return Promise.all(
         hashes.map(async fileHash => {
           const [registrant, registeredAt, title, description, workType] = await contract.read.works([fileHash]);
-          if (workType !== 0 && workType !== 1 && workType !== 2) throw new Error("Loại tác phẩm không hợp lệ.");
+          if (!isWorkType(workType)) throw new Error("Loại tác phẩm không hợp lệ.");
           return { fileHash, registrant, registeredAt, title, description, workType };
         }),
       );

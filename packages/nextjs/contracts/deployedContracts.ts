@@ -300,6 +300,19 @@ const deployedContracts = {
           type: "function",
         },
         {
+          inputs: [],
+          name: "SUPPORTS_VIDEO",
+          outputs: [
+            {
+              internalType: "bool",
+              name: "",
+              type: "bool",
+            },
+          ],
+          stateMutability: "view",
+          type: "function",
+        },
+        {
           inputs: [
             {
               internalType: "bytes32",

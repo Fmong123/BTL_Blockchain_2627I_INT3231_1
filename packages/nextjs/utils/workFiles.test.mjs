@@ -16,6 +16,7 @@ test("All supported formats are classified, including common audio MIME aliases"
     ["record.wav", "audio/x-wav", WorkType.Audio],
     ["record.wav", "audio/vnd.wave", WorkType.Audio],
     ["book.pdf", "application/pdf", WorkType.Document],
+    ["music-video.MP4", "video/mp4", WorkType.Video],
   ])
     assert.equal(validateWorkFile({ name, type, size: 1 }), expected);
 });
@@ -26,6 +27,7 @@ test("File size boundaries accept exactly the limit and reject one byte over", (
     ["book.pdf", "application/pdf", 20 * MB],
     ["song.mp3", "audio/mpeg", 100 * MB],
     ["record.wav", "audio/wav", 100 * MB],
+    ["music-video.mp4", "video/mp4", 500 * MB],
   ]) {
     assert.doesNotThrow(() => validateWorkFile({ name, type, size: limit }));
     assert.throws(() => validateWorkFile({ name, type, size: limit + 1 }), /vượt giới hạn/);
@@ -34,12 +36,30 @@ test("File size boundaries accept exactly the limit and reject one byte over", (
 
 test("Empty, unsupported and mismatched files are rejected; missing/generic MIME falls back to extension", () => {
   assert.throws(() => validateWorkFile({ name: "empty.pdf", type: "application/pdf", size: 0 }), /trống/);
-  for (const name of ["movie.mp4", "file", "photo.svg", "png", "__proto__"]) {
+  for (const name of ["movie.mov", "file", "photo.svg", "png", "__proto__"]) {
     assert.throws(() => validateWorkFile({ name, type: "", size: 1 }), /Hãy chọn/);
   }
   assert.throws(() => validateWorkFile({ name: "photo.png", type: "application/pdf", size: 1 }), /không khớp/);
+  assert.throws(() => validateWorkFile({ name: "song.mp4", type: "audio/mp4", size: 1 }), /không khớp/);
   assert.equal(validateWorkFile({ name: "song.wav", type: "", size: 1 }), WorkType.Audio);
   assert.equal(validateWorkFile({ name: "file.pdf", type: "application/octet-stream", size: 1 }), WorkType.Document);
+});
+
+test("Large files use multiple SHA-256 updates and report progress without reading the full file at once", async () => {
+  const bytes = new Uint8Array(9 * MB + 29).fill(78);
+  const file = new File([bytes], "video.mp4", { type: "video/mp4" });
+  file.arrayBuffer = () => assert.fail("Full file read");
+  const progress = [];
+  assert.equal(
+    await hashFile(file, { onProgress: value => progress.push(value) }),
+    `0x${createHash("sha256").update(bytes).digest("hex")}`,
+  );
+  assert.ok(progress.length > 1);
+  assert.equal(progress.at(-1), 100);
+  const controller = new AbortController();
+  await assert.rejects(hashFile(file, { signal: controller.signal, onProgress: () => controller.abort() }), {
+    name: "AbortError",
+  });
 });
 
 test("Hash lookup normalizes whitespace/case/prefix and rejects malformed values", () => {

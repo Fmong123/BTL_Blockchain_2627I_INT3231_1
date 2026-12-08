@@ -62,9 +62,17 @@ async function main() {
   try {
     await db.query("SELECT nonce, expires_at FROM siwe_challenges LIMIT 0");
     await db.query("SELECT wallet, name FROM wallet_profiles LIMIT 0");
-    await db.query("SELECT file_hash, block_hash FROM work_details LIMIT 0");
-    await db.query("SELECT grant_hash, accepted_at FROM license_terms LIMIT 0");
-    await db.query("SELECT file_hash, payload FROM registration_drafts LIMIT 0");
+    await db.query("SELECT file_hash, preparation_id, payload FROM registration_drafts LIMIT 0");
+    await db.query(
+      "SELECT file_hash, block_hash, release_urls, ai_usage, ai_disclosure, ai_training_policy FROM work_details LIMIT 0",
+    );
+    await db.query("SELECT grant_hash, accepted_at, signed_message FROM license_terms LIMIT 0");
+    await db.query("SELECT id, details FROM work_revisions LIMIT 0");
+    await db.query("SELECT id, owner FROM work_groups LIMIT 0");
+    await db.query("SELECT file_hash, group_id FROM work_group_versions LIMIT 0");
+    await db.query("SELECT id, message FROM work_credits LIMIT 0");
+    await db.query("SELECT file_hash, salt FROM work_draft_seals LIMIT 0");
+    await db.query("SELECT id, proposal_signature FROM work_origins LIMIT 0");
     console.log("PASS: Cloud PostgreSQL is reachable and copyright migrations are present.");
   } finally {
     await db.end();
@@ -75,7 +83,7 @@ async function main() {
 main().catch(error => {
   // Database/RPC exceptions can embed connection URLs. Never print their details.
   const expected =
-    /^(Set |Missing |SIWE_ORIGIN |DATABASE_URL |IRON_SESSION_SECRET |Frontend\/API |No contract |Deployment receipt |NEXT_PUBLIC_)/.test(
+    /^(Set |Missing |SIWE_ORIGIN |DATABASE_URL |IRON_SESSION_SECRET |COPYRIGHT_RPC_URL |Frontend\/API |No contract |Deployment receipt |NEXT_PUBLIC_)/.test(
       error.message,
     );
   console.error(

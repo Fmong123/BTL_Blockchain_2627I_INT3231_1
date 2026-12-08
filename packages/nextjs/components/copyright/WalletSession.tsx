@@ -6,6 +6,7 @@ import { Address } from "@scaffold-ui/components";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccount, useSignMessage } from "wagmi";
 import { copyrightChain } from "~~/copyright.config";
+import { getParsedError } from "~~/utils/scaffold-eth";
 
 export async function copyrightApi<T>(path: string, method = "GET", body?: unknown, wallet?: string): Promise<T> {
   const response = await fetch("/api/copyright/" + path, {
@@ -74,7 +75,7 @@ export function WalletSession() {
       }
       await queryClient.invalidateQueries({ queryKey: sessionKey });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không thể đổi phiên đăng nhập.");
+      setError(getParsedError(err));
     } finally {
       setBusy(false);
     }

@@ -8,11 +8,13 @@ contract WorkRegistry is Ownable, Pausable {
     enum WorkType {
         Image,
         Audio,
-        Document
+        Document,
+        Video
     }
 
     uint256 public constant MAX_TITLE_BYTES = 256;
     uint256 public constant MAX_DESCRIPTION_BYTES = 2048;
+    bool public constant SUPPORTS_VIDEO = true;
 
     struct Work {
         address registrant;

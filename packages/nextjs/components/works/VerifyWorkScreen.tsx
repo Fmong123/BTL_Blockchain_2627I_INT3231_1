@@ -2,6 +2,7 @@
 
 import { Suspense, useState } from "react";
 import type { SubmitEvent } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { PageHeader } from "~~/components/PageHeader";
 import { LegalContext } from "~~/components/copyright/LegalContext";
@@ -159,6 +160,11 @@ function VerifyWorkForm({ initialHash }: { initialHash: string }) {
       <Notice className="mt-5" title="Dùng đúng tệp gốc để đối chiếu">
         Chỉnh sửa hoặc đổi định dạng file có thể làm hash thay đổi.
       </Notice>
+      {!lookupHash && (
+        <Link className="btn btn-outline btn-sm mt-3" href="/works/seals">
+          Đối chiếu mã mở niêm phong
+        </Link>
+      )}
       <LegalContext />
     </div>
   );

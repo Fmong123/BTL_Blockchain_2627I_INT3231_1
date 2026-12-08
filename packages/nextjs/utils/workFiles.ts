@@ -1,11 +1,18 @@
-export const WorkType = { Image: 0, Audio: 1, Document: 2 } as const;
+export const WorkType = { Image: 0, Audio: 1, Document: 2, Video: 3 } as const;
 export type WorkType = (typeof WorkType)[keyof typeof WorkType];
 
 const MB = 1024 * 1024;
 export const MAX_TITLE_BYTES = 256;
 export const MAX_DESCRIPTION_BYTES = 2048;
-export const WORK_TYPE_LABELS = ["Ảnh", "Bản ghi âm", "Tài liệu PDF"] as const;
+export const WORK_TYPE_LABELS = ["Ảnh", "Bản ghi âm", "Tài liệu PDF", "Video MP4"] as const;
 export const WORK_FILE_ACCEPT = ".jpg,.jpeg,.png,.webp,.mp3,.wav,.pdf";
+export const VIDEO_UNAVAILABLE = "Contract hiện tại chưa hỗ trợ đăng ký video MP4.";
+
+export function isWorkType(value: number): value is WorkType {
+  return (
+    value === WorkType.Image || value === WorkType.Audio || value === WorkType.Document || value === WorkType.Video
+  );
+}
 
 const fileFormats = {
   jpg: { workType: WorkType.Image, mimeTypes: ["image/jpeg"], maxBytes: 20 * MB },
@@ -19,6 +26,7 @@ const fileFormats = {
     maxBytes: 100 * MB,
   },
   pdf: { workType: WorkType.Document, mimeTypes: ["application/pdf"], maxBytes: 20 * MB },
+  mp4: { workType: WorkType.Video, mimeTypes: ["video/mp4"], maxBytes: 500 * MB },
 } as const;
 
 export type SelectedWorkFile = {
@@ -30,7 +38,7 @@ export type SelectedWorkFile = {
 export function validateWorkFile(file: Pick<File, "name" | "size" | "type">): WorkType {
   const extension = file.name.split(".").pop()?.toLowerCase();
   if (file.name.lastIndexOf(".") < 1 || !extension || !Object.hasOwn(fileFormats, extension)) {
-    throw new Error("Hãy chọn ảnh JPG/PNG/WebP, bản ghi âm MP3/WAV hoặc tài liệu PDF.");
+    throw new Error("Hãy chọn ảnh JPG/PNG/WebP, bản ghi âm MP3/WAV, tài liệu PDF hoặc video MP4.");
   }
   const format = fileFormats[extension as keyof typeof fileFormats];
   const mimeType = file.type.toLowerCase().split(";")[0].trim();

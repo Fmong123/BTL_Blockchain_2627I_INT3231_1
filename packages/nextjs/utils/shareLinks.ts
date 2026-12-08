@@ -41,6 +41,10 @@ export function verificationPath(fileHash: string): string {
   return `/works/verify?hash=${fileHash.toLowerCase()}`;
 }
 
+export function workGroupPath(id: string): string {
+  return `/works/groups/${id}`;
+}
+
 export function publicUrl(currentUrl: string, path: string): string {
   const base = new URL(currentUrl);
   if (!["https:", "http:"].includes(base.protocol) || !path.startsWith("/") || path.startsWith("//")) {

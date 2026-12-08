@@ -22,6 +22,41 @@
       "when": 1795583027592,
       "tag": "0002_registration_preparations",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795672399588,
+      "tag": "0003_work-revisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796112077381,
+      "tag": "0004_release_urls",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796140680507,
+      "tag": "0005_work_collaboration",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796144823053,
+      "tag": "0006_draft_seals_and_origins",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796725484156,
+      "tag": "0007_ai_disclosure",
+      "breakpoints": true
     }
   ]
 }

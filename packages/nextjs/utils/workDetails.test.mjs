@@ -11,10 +11,16 @@ const fields = {
   language: "vi",
   creationDate: "2026-01-01",
   publicationDate: "",
-  parties: [{ name: "Nguyễn A", role: "Người sáng tác" }],
+  parties: [
+    { name: "Nguyễn A", role: "Người sáng tác" },
+    { name: "Nguyễn A", role: "Chủ sở hữu quyền" },
+  ],
   basis: "Tự sáng tạo",
   certificate: "",
-  experienceUrl: "",
+  releaseUrls: [],
+  aiUsage: "none",
+  aiDisclosure: "",
+  aiTrainingPolicy: "disallow",
 };
 const identity = {
   chainId: 31337,
@@ -51,6 +57,10 @@ function route(t, overrides = {}) {
       chainId: identity.chainId,
       registryAddress: () => identity.contract,
       registration: async () => state.current,
+      registrationLookup:
+        () =>
+        async ({ blockHash }) =>
+          state.current?.blockHash === blockHash ? state.current.registrant : null,
     },
   };
   const cache = new Map();
@@ -111,6 +121,68 @@ test("Work dossier PUT responses contain only editable fields", async t => {
   assert.deepEqual((await response.json()).details, fields);
 });
 
+test("Legacy dossiers remain readable and edits must complete dates and key parties", async t => {
+  const legacy = { ...fields, creationDate: "", parties: [fields.parties[0]] };
+  const api = route(t, { record: { ...legacy, ...identity } });
+  assert.deepEqual((await (await api.get()).json()).details, legacy);
+  for (const invalid of [
+    legacy,
+    { ...fields, parties: [fields.parties[0]] },
+    { ...fields, parties: [fields.parties[1]] },
+    { ...fields, publicationDate: "2999-01-01" },
+    { ...fields, publicationDate: "2025-01-01" },
+  ]) {
+    assert.equal((await api.put(invalid)).status, 400);
+    assert.deepEqual((await (await api.get()).json()).details, legacy);
+  }
+  assert.equal((await api.put(fields)).status, 200);
+  assert.deepEqual((await (await api.get()).json()).details, fields);
+});
+
+test("Legacy release URLs remain readable and edits save all normalized release links", async t => {
+  const youtube = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+  const spotify = "https://open.spotify.com/track/0123456789ABCDEFGHIJKL";
+  const soundcloud = "https://soundcloud.com/bqs-demo/bai-nhac";
+  const api = route(t, {
+    record: {
+      ...fields,
+      releaseUrls: null,
+      experienceUrl: youtube,
+      aiUsage: null,
+      aiDisclosure: null,
+      aiTrainingPolicy: null,
+      ...identity,
+    },
+  });
+  const legacyLoaded = (await (await api.get()).json()).details;
+  assert.deepEqual(legacyLoaded.releaseUrls, [youtube]);
+  assert.equal(legacyLoaded.aiUsage, "unspecified");
+  assert.equal(legacyLoaded.aiDisclosure, "");
+  assert.equal(legacyLoaded.aiTrainingPolicy, "unspecified");
+  for (const invalid of [
+    "https://soundcloud.com/bqs-demo/bai-nhac/s-secret",
+    soundcloud + "?secret_token=s-secret",
+    "https://soundcloud.com.example/bqs-demo/bai-nhac",
+    "https://on.soundcloud.com/short",
+    "http://youtu.be/dQw4w9WgXcQ",
+  ]) {
+    assert.equal((await api.put({ ...fields, releaseUrls: [invalid] })).status, 400);
+  }
+  const saved = await api.put({
+    ...fields,
+    releaseUrls: [
+      "https://youtu.be/dQw4w9WgXcQ?si=test",
+      spotify.replace("/track/", "/intl-vi/track/") + "?si=test",
+      soundcloud + "?utm_source=clipboard",
+      youtube,
+      "",
+    ],
+  });
+  assert.equal(saved.status, 200);
+  assert.deepEqual((await saved.json()).details.releaseUrls, [youtube, spotify, soundcloud]);
+  assert.deepEqual(api.state.record.releaseUrls, [youtube, spotify, soundcloud]);
+});
+
 test("Work dossier edits still reject metadata injection and other wallets; stale chain records stay hidden", async t => {
   const api = route(t);
   const original = api.state.record;
@@ -123,4 +195,27 @@ test("Work dossier edits still reject metadata injection and other wallets; stal
   assert.deepEqual(await (await api.get()).json(), { details: null });
   api.state.current = { ...identity, registrant: api.state.wallet };
   assert.deepEqual(await (await api.get()).json(), { details: null });
+});
+
+test("AI disclosure rules require human contribution details for AI-assisted works and normalize non-AI works", async t => {
+  const api = route(t);
+  assert.equal((await api.put({ ...fields, aiUsage: "assisted", aiDisclosure: "   " })).status, 400);
+  const assisted = await api.put({
+    ...fields,
+    aiUsage: "assisted",
+    aiDisclosure: "Tác giả phác thảo bố cục và chỉnh sửa hậu kỳ thủ công từ bản nháp AI.",
+    aiTrainingPolicy: "disallow",
+  });
+  assert.equal(assisted.status, 200);
+  assert.equal((await assisted.json()).details.aiUsage, "assisted");
+  const cleared = await api.put({
+    ...fields,
+    aiUsage: "none",
+    aiDisclosure: "Nội dung cũ cần xóa",
+    aiTrainingPolicy: "allow_non_commercial",
+  });
+  assert.equal(cleared.status, 200);
+  const saved = (await cleared.json()).details;
+  assert.equal(saved.aiDisclosure, "");
+  assert.equal(saved.aiTrainingPolicy, "allow_non_commercial");
 });

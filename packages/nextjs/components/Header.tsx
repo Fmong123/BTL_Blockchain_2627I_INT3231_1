@@ -21,8 +21,14 @@ export const HeaderMenuLinks = () => {
   return menuLinks.map(({ label, href, Icon }) => {
     const isActive =
       (pathname === href && !isDetail) ||
+      (href === "/my" && pathname.startsWith("/my/")) ||
       (href === "/works" &&
-        (isDetail || pathname === "/" || pathname === "/works/register" || pathname.startsWith("/licenses/")));
+        (isDetail ||
+          pathname === "/" ||
+          pathname === "/works/register" ||
+          pathname === "/works/seals" ||
+          pathname.startsWith("/works/groups/") ||
+          pathname.startsWith("/licenses/")));
     return (
       <Link key={href} href={href} className="bqs-nav-link" aria-current={isActive ? "page" : undefined}>
         <Icon aria-hidden="true" />
