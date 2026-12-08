@@ -40,7 +40,7 @@ export function ShareLinkPanel({ path, title, description }: { path: string; tit
                 onClick={async () => {
                   try {
                     await navigator.clipboard.writeText(url);
-                    notification.success("Đã sao chép liên kết xác minh.");
+                    notification.success("Đã sao chép liên kết.");
                   } catch {
                     notification.error("Không sao chép được. Hãy chọn và sao chép liên kết bên trên.");
                   }

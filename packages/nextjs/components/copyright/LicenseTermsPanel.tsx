@@ -15,6 +15,7 @@ import {
 import { CURRENT_TERMS } from "~~/utils/licenseTerms";
 import { LICENSE_TERMS, formatVietnamTimestamp } from "~~/utils/licenses";
 import type { License } from "~~/utils/licenses";
+import { getParsedError } from "~~/utils/scaffold-eth";
 
 export type LicenseTerms = {
   version: number;
@@ -95,7 +96,7 @@ export function LicenseTermsPanel({
       }
       await query.refetch({ throwOnError: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không lưu được điều khoản.");
+      setError(getParsedError(err));
     } finally {
       setBusy(false);
     }
