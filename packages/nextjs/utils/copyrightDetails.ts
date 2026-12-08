@@ -86,6 +86,29 @@ export const categories = ["Logo / thiết kế", "Tài liệu", "Sáng tác âm
 const requiredPartyRoles = ["Người sáng tác", "Chủ sở hữu quyền"] as const;
 export const partyRoles = [...requiredPartyRoles, "Đại diện / quản lý"] as const;
 
+export const aiUsageValues = ["unspecified", "none", "assisted", "generated"] as const;
+export type AiUsage = (typeof aiUsageValues)[number];
+export const aiUsageLabels: Record<AiUsage, string> = {
+  unspecified: "Chưa khai báo",
+  none: "Không sử dụng AI (con người trực tiếp sáng tạo)",
+  assisted: "Có sử dụng AI hỗ trợ (con người đóng góp sáng tạo chủ đạo)",
+  generated: "Do AI tự động tạo ra (không phát sinh quyền tác giả)",
+};
+
+export const aiTrainingPolicyValues = [
+  "unspecified",
+  "disallow",
+  "allow_with_permission",
+  "allow_non_commercial",
+] as const;
+export type AiTrainingPolicy = (typeof aiTrainingPolicyValues)[number];
+export const aiTrainingPolicyLabels: Record<AiTrainingPolicy, string> = {
+  unspecified: "Chưa tuyên bố riêng",
+  disallow: "Bảo lưu quyền — không cho phép dùng để huấn luyện AI (TDM opt-out)",
+  allow_with_permission: "Chỉ cho phép huấn luyện AI khi có thỏa thuận riêng",
+  allow_non_commercial: "Cho phép nghiên cứu / huấn luyện AI phi thương mại (ghi nguồn)",
+};
+
 const workDetailsFields = z.strictObject({
   category: z.enum(categories),
   language: z.string().trim().max(40),
@@ -99,6 +122,9 @@ const workDetailsFields = z.strictObject({
   certificate: detail,
   releaseUrls: z.array(z.string().trim().max(500)).max(MAX_RELEASE_URLS).optional(),
   experienceUrl: z.string().trim().max(500).optional(),
+  aiUsage: z.enum(aiUsageValues).optional(),
+  aiDisclosure: detail.optional(),
+  aiTrainingPolicy: z.enum(aiTrainingPolicyValues).optional(),
 });
 
 export const workDetailsSchema = workDetailsFields
@@ -113,8 +139,14 @@ export const workDetailsSchema = workDetailsFields
       issue("publicationDate", "Ngày công bố phải từ ngày hoàn thành tác phẩm trở đi.");
     if (!requiredPartyRoles.every(role => details.parties.some(party => party.role === role)))
       issue("parties", "Khai đủ người sáng tác và chủ sở hữu quyền; có thể là cùng một người.");
+    if (details.aiUsage === "assisted" && !details.aiDisclosure) {
+      issue(
+        "aiDisclosure",
+        "Nêu công cụ AI đã dùng và đóng góp sáng tạo quyết định của con người (Điều 5a Nghị định 134/2026/NĐ-CP).",
+      );
+    }
   })
-  .transform(({ releaseUrls, experienceUrl, ...details }, ctx) => {
+  .transform(({ releaseUrls, experienceUrl, aiUsage, aiDisclosure, aiTrainingPolicy, ...details }, ctx) => {
     const urls = new Set<string>();
     for (const [index, value] of (releaseUrls ?? (experienceUrl ? [experienceUrl] : [])).entries()) {
       if (!value) continue;
@@ -129,7 +161,16 @@ export const workDetailsSchema = workDetailsFields
       }
       urls.add(url);
     }
-    return { ...details, releaseUrls: [...urls] };
+    const normalizedAiUsage = aiUsage ?? "unspecified";
+    const normalizedAiDisclosure =
+      normalizedAiUsage === "assisted" || normalizedAiUsage === "generated" ? (aiDisclosure ?? "") : "";
+    return {
+      ...details,
+      releaseUrls: [...urls],
+      aiUsage: normalizedAiUsage,
+      aiDisclosure: normalizedAiDisclosure,
+      aiTrainingPolicy: aiTrainingPolicy ?? "unspecified",
+    };
   });
 
 export type Profile = z.infer<typeof profileSchema>;

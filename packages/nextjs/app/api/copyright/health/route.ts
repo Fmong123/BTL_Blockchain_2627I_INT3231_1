@@ -19,7 +19,8 @@ async function checkDatabase() {
   try {
     await database().execute(sql`
       select challenges.nonce, profiles.wallet, drafts.preparation_id,
-             works.block_hash, works.release_urls, terms.signed_message, revisions.details,
+             works.block_hash, works.release_urls, works.ai_usage, works.ai_disclosure, works.ai_training_policy,
+             terms.signed_message, revisions.details,
              collections.id, versions.group_id, credits.message, seals.salt, origins.proposal_signature
       from siwe_challenges as challenges
       cross join wallet_profiles as profiles

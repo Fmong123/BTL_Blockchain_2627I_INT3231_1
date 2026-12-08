@@ -66,6 +66,9 @@ export const workDetails = pgTable(
     certificate: text().notNull(),
     experienceUrl: text("experience_url").notNull(),
     releaseUrls: jsonb("release_urls").$type<WorkDetails["releaseUrls"]>(),
+    aiUsage: text("ai_usage").notNull().default("unspecified"),
+    aiDisclosure: text("ai_disclosure").notNull().default(""),
+    aiTrainingPolicy: text("ai_training_policy").notNull().default("unspecified"),
   },
   table => [primaryKey({ columns: [table.chainId, table.contract, table.fileHash] })],
 );
