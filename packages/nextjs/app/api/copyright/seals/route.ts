@@ -50,7 +50,7 @@ export const PUT = endpoint(async request => {
     (sealHeight === work.blockNumber && block.transactionIndex >= work.transactionIndex)
   )
     throw new ApiError(409, "Giao dịch niêm phong phải có trước giao dịch đăng ký tệp.");
-  await database()
+  const [inserted] = await database()
     .insert(workDraftSeals)
     .values({
       chainId: work.chainId,
@@ -62,6 +62,27 @@ export const PUT = endpoint(async request => {
       transactionHash: proof.transactionHash,
       sealBlockHash: block.hash,
     })
-    .onConflictDoNothing();
+    .onConflictDoNothing()
+    .returning({ fileHash: workDraftSeals.fileHash });
+  if (!inserted) {
+    const [existing] = await database()
+      .select()
+      .from(workDraftSeals)
+      .where(
+        and(
+          currentRegistryScope(workDraftSeals),
+          eq(workDraftSeals.fileHash, work.fileHash),
+          eq(workDraftSeals.blockHash, work.blockHash),
+        ),
+      );
+    if (
+      !existing ||
+      existing.transactionHash !== proof.transactionHash ||
+      existing.salt !== proof.salt ||
+      existing.sealBlockHash !== block.hash
+    ) {
+      throw new ApiError(409, "Phiên bản này đã công khai một mã mở niêm phong khác.");
+    }
+  }
   return { fileHash: work.fileHash };
 });
