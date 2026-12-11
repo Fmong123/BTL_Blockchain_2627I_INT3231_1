@@ -2,14 +2,19 @@
 
 import { useId, useRef } from "react";
 import { CalendarDaysIcon, PlusIcon, TrashIcon } from "@heroicons/react/24/outline";
+import { Notice } from "~~/components/copyright/Notice";
 import {
   MAX_RELEASE_URLS,
+  aiTrainingPolicyLabels,
+  aiTrainingPolicyValues,
+  aiUsageLabels,
+  aiUsageValues,
   categories,
   partyRoles,
   releaseUrlLabel,
   vietnamCalendarToday,
 } from "~~/utils/copyrightDetails";
-import type { WorkDetails } from "~~/utils/copyrightDetails";
+import type { AiTrainingPolicy, AiUsage, WorkDetails } from "~~/utils/copyrightDetails";
 
 function WorkDateField({
   label,
@@ -94,6 +99,9 @@ export function emptyWorkDetails(): WorkDetails {
     basis: "",
     certificate: "",
     releaseUrls: [],
+    aiUsage: "none",
+    aiDisclosure: "",
+    aiTrainingPolicy: "disallow",
     parties: [
       { name: "", role: "Người sáng tác" },
       { name: "", role: "Chủ sở hữu quyền" },
@@ -159,7 +167,8 @@ export function WorkDetailsFields({ value, onChange }: { value: WorkDetails; onC
         <h3>Tác giả, chủ sở hữu và đại diện</h3>
         <p className="bqs-help">
           Khai riêng người sáng tác và chủ sở hữu quyền. Nếu là cùng một người, nhập tên ở cả hai vai trò. Thêm từng
-          đồng tác giả / đồng chủ sở hữu nếu có.
+          đồng tác giả / đồng chủ sở hữu nếu có. Chỉ khai con người trực tiếp sáng tạo; không ghi tên hệ thống hoặc công
+          cụ AI làm tác giả.
         </p>
         <div className="space-y-3">
           {value.parties.map((party, index) => (
@@ -311,6 +320,88 @@ export function WorkDetailsFields({ value, onChange }: { value: WorkDetails; onC
           </button>
         </fieldset>
       </div>
+      <div className="bqs-inset-panel space-y-4">
+        <h3>Minh bạch AI và quyền bảo lưu huấn luyện AI</h3>
+        <p className="bqs-help">
+          Theo Luật SHTT sửa đổi (131/2025/QH15) và Điều 5a Nghị định 134/2026/NĐ-CP, AI không phải tác giả; tác phẩm có
+          sự hỗ trợ của AI chỉ được xem xét bảo hộ phần đóng góp sáng tạo đáng kể, mang tính quyết định của con người.
+        </p>
+        <div className="bqs-field-grid">
+          <label>
+            <span className="label">Mức độ sử dụng AI</span>
+            <select
+              className="select select-bordered w-full"
+              value={value.aiUsage}
+              onChange={event => {
+                const next = event.target.value as AiUsage;
+                onChange({
+                  ...value,
+                  aiUsage: next,
+                  aiDisclosure: next === "assisted" || next === "generated" ? value.aiDisclosure : "",
+                });
+              }}
+            >
+              {aiUsageValues.map(option => (
+                <option key={option} value={option}>
+                  {aiUsageLabels[option]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span className="label">Chính sách huấn luyện AI (TDM)</span>
+            <select
+              className="select select-bordered w-full"
+              value={value.aiTrainingPolicy}
+              onChange={event => set("aiTrainingPolicy", event.target.value as AiTrainingPolicy)}
+            >
+              {aiTrainingPolicyValues.map(option => (
+                <option key={option} value={option}>
+                  {aiTrainingPolicyLabels[option]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {value.aiUsage === "generated" && (
+          <Notice tone="warning" title="Lưu ý pháp lý về nội dung do AI tự động tạo ra">
+            Sản phẩm do hệ thống AI hoàn toàn tự động tạo ra, không có đóng góp sáng tạo đáng kể và mang tính quyết định
+            của con người, không phát sinh quyền tác giả theo Điều 5a Nghị định 134/2026/NĐ-CP. Việc ghi nhận tại đây
+            chỉ tạo dấu vết kỹ thuật về tệp và thời điểm.
+          </Notice>
+        )}
+        {(value.aiUsage === "assisted" || value.aiUsage === "generated") && (
+          <label className="block">
+            <span className="label">
+              {value.aiUsage === "assisted" ? (
+                <>
+                  Đóng góp sáng tạo của con người &amp; công cụ AI <span className="text-error">*</span>
+                </>
+              ) : (
+                <>
+                  Công cụ AI và ngữ cảnh tạo tệp <span className="bqs-optional">(nếu có)</span>
+                </>
+              )}
+            </span>
+            <textarea
+              required={value.aiUsage === "assisted"}
+              maxLength={500}
+              className="textarea textarea-bordered w-full min-h-24"
+              value={value.aiDisclosure}
+              onChange={event => set("aiDisclosure", event.target.value)}
+              placeholder={
+                value.aiUsage === "assisted"
+                  ? "Ví dụ: ý tưởng/bố cục gốc do tác giả xây dựng; dùng công cụ AI hỗ trợ tạo bản nháp, sau đó con người trực tiếp chọn lọc, chỉnh sửa và hậu kỳ…"
+                  : "Ví dụ: tên mô hình/công cụ AI và mục đích lưu dấu vết tệp…"
+              }
+            />
+            <span className="bqs-help block">
+              Ghi rõ vai trò điều khiển, lựa chọn, biên tập/hậu kỳ của con người và bảo đảm dữ liệu đầu vào không xâm
+              phạm quyền sở hữu trí tuệ của bên thứ ba.
+            </span>
+          </label>
+        )}
+      </div>
       <p className="bqs-help">
         Các thông tin hồ sơ này sẽ được công khai và được ghi nhãn tự khai, chưa được cơ quan có thẩm quyền đối chiếu.
       </p>
@@ -368,6 +459,20 @@ export function WorkDetailsSummary({ details }: { details: WorkDetails }) {
           <dd>
             <ReleaseLinks urls={details.releaseUrls} />
           </dd>
+        </div>
+      )}
+      <div>
+        <dt>Mức độ sử dụng AI · tự khai</dt>
+        <dd>{aiUsageLabels[details.aiUsage]}</dd>
+      </div>
+      <div>
+        <dt>Chính sách huấn luyện AI (TDM) · tự khai</dt>
+        <dd>{aiTrainingPolicyLabels[details.aiTrainingPolicy]}</dd>
+      </div>
+      {details.aiDisclosure && (
+        <div className="bqs-span-all">
+          <dt>Khai báo công cụ AI &amp; đóng góp của con người</dt>
+          <dd className="whitespace-pre-wrap">{details.aiDisclosure}</dd>
         </div>
       )}
     </dl>

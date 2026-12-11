@@ -7,7 +7,7 @@ export default function MyPage() {
     <div className="bqs-page">
       <PageHeader
         title="Quản lý của tôi"
-        description="Tác phẩm đã đăng ký và giấy phép bạn đã nhận."
+        description="Tác phẩm đã đăng ký, giấy phép đã nhận, lời mời vai trò và đề xuất nguồn gốc."
         action={
           <Link className="btn btn-outline" href="/my/profile">
             Hồ sơ của tôi

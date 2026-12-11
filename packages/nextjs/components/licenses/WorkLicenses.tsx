@@ -9,6 +9,7 @@ import { copyrightApi, useWalletSession } from "~~/components/copyright/WalletSe
 import { GrantLicenseForm } from "~~/components/licenses/GrantLicenseForm";
 import { LicenseCard } from "~~/components/licenses/LicenseCard";
 import { LicenseHistory } from "~~/components/licenses/LicenseHistory";
+import { transactionUrl } from "~~/copyright.config";
 import { useLicenseActions } from "~~/hooks/licenses/useLicenseActions";
 import { useLicenseHistory } from "~~/hooks/licenses/useLicenseHistory";
 import { useRegistryClock } from "~~/hooks/licenses/useRegistryClock";
@@ -125,7 +126,7 @@ function WorkLicensesForAccount({ fileHash, registrant }: { fileHash: `0x${strin
           {actions.txHash && (
             <Notice role="status" tone="success">
               <p className="mt-0 font-semibold">Giao dịch giấy phép đã được xác nhận.</p>
-              <Link className="link break-all text-xs font-mono" href={`/blockexplorer/transaction/${actions.txHash}`}>
+              <Link className="link break-all text-xs font-mono" href={transactionUrl(actions.txHash)}>
                 {actions.txHash}
               </Link>
             </Notice>

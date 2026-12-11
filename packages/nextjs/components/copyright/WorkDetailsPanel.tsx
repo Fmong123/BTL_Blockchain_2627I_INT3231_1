@@ -22,6 +22,9 @@ const detailLabels: Record<keyof WorkDetails, string> = {
   basis: "Căn cứ quyền",
   certificate: "Thông tin chứng nhận",
   releaseUrls: "Link phát hành",
+  aiUsage: "Mức độ sử dụng AI",
+  aiDisclosure: "Khai báo đóng góp AI / con người",
+  aiTrainingPolicy: "Chính sách huấn luyện AI",
 };
 
 type DossierRevision = { id: number; changedAt: string | null; editor: string; details: WorkDetails };
@@ -160,6 +163,7 @@ export function WorkDetailsPanel({ fileHash, registrant }: { fileHash: string; r
           onSave={saved => {
             queryClient.setQueryData(["copyright", path], saved);
             void queryClient.invalidateQueries({ queryKey: historyKey });
+            void queryClient.invalidateQueries({ queryKey: ["copyright", "work-groups"] });
             setEditing(false);
           }}
         />

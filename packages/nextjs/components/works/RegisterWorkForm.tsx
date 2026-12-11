@@ -663,7 +663,11 @@ function RegisterWorkForAccount() {
                       setResult(undefined);
                       setSelection(undefined);
                       setStep(1);
+                      setTitle("");
                       setDescription("");
+                      setDetails(emptyWorkDetails());
+                      setRightsConfirmed(false);
+                      setPublicConfirmed(false);
                       setError("");
                     }}
                   >

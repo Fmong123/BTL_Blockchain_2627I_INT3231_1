@@ -18,6 +18,9 @@ const fields = {
   basis: "Tự sáng tạo",
   certificate: "",
   releaseUrls: [],
+  aiUsage: "none",
+  aiDisclosure: "",
+  aiTrainingPolicy: "disallow",
 };
 const identity = {
   chainId: 31337,
@@ -140,8 +143,22 @@ test("Legacy release URLs remain readable and edits save all normalized release 
   const youtube = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
   const spotify = "https://open.spotify.com/track/0123456789ABCDEFGHIJKL";
   const soundcloud = "https://soundcloud.com/bqs-demo/bai-nhac";
-  const api = route(t, { record: { ...fields, releaseUrls: null, experienceUrl: youtube, ...identity } });
-  assert.deepEqual((await (await api.get()).json()).details.releaseUrls, [youtube]);
+  const api = route(t, {
+    record: {
+      ...fields,
+      releaseUrls: null,
+      experienceUrl: youtube,
+      aiUsage: null,
+      aiDisclosure: null,
+      aiTrainingPolicy: null,
+      ...identity,
+    },
+  });
+  const legacyLoaded = (await (await api.get()).json()).details;
+  assert.deepEqual(legacyLoaded.releaseUrls, [youtube]);
+  assert.equal(legacyLoaded.aiUsage, "unspecified");
+  assert.equal(legacyLoaded.aiDisclosure, "");
+  assert.equal(legacyLoaded.aiTrainingPolicy, "unspecified");
   for (const invalid of [
     "https://soundcloud.com/bqs-demo/bai-nhac/s-secret",
     soundcloud + "?secret_token=s-secret",
@@ -178,4 +195,27 @@ test("Work dossier edits still reject metadata injection and other wallets; stal
   assert.deepEqual(await (await api.get()).json(), { details: null });
   api.state.current = { ...identity, registrant: api.state.wallet };
   assert.deepEqual(await (await api.get()).json(), { details: null });
+});
+
+test("AI disclosure rules require human contribution details for AI-assisted works and normalize non-AI works", async t => {
+  const api = route(t);
+  assert.equal((await api.put({ ...fields, aiUsage: "assisted", aiDisclosure: "   " })).status, 400);
+  const assisted = await api.put({
+    ...fields,
+    aiUsage: "assisted",
+    aiDisclosure: "Tác giả phác thảo bố cục và chỉnh sửa hậu kỳ thủ công từ bản nháp AI.",
+    aiTrainingPolicy: "disallow",
+  });
+  assert.equal(assisted.status, 200);
+  assert.equal((await assisted.json()).details.aiUsage, "assisted");
+  const cleared = await api.put({
+    ...fields,
+    aiUsage: "none",
+    aiDisclosure: "Nội dung cũ cần xóa",
+    aiTrainingPolicy: "allow_non_commercial",
+  });
+  assert.equal(cleared.status, 200);
+  const saved = (await cleared.json()).details;
+  assert.equal(saved.aiDisclosure, "");
+  assert.equal(saved.aiTrainingPolicy, "allow_non_commercial");
 });

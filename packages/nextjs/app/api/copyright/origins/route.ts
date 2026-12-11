@@ -15,6 +15,7 @@ import { type OriginProposal, originApproval, originMessage, originProposal, pre
 
 const submit = originProposal.extend({ signature: signatureSchema });
 const approve = z.strictObject({ id: z.uuid(), signature: signatureSchema });
+const remove = z.strictObject({ id: z.uuid() });
 const maxSources = 8;
 const pageSize = 30;
 const origins = workOrigins;
@@ -182,4 +183,22 @@ export const POST = endpoint(async request => {
       .returning({ id: origins.id });
     return { id: saved.id, confirmed };
   });
+});
+
+export const DELETE = endpoint(async request => {
+  const wallet = await requireWallet(request);
+  const { id } = await jsonBody(request, remove);
+  const [removed] = await database()
+    .delete(origins)
+    .where(
+      and(
+        currentRegistryScope(origins),
+        eq(origins.id, id),
+        isNull(origins.confirmedAt),
+        or(eq(origins.targetWallet, wallet), eq(origins.sourceWallet, wallet)),
+      ),
+    )
+    .returning({ id: origins.id });
+  if (!removed) throw new ApiError(404, "Không tìm thấy đề xuất nguồn gốc đang chờ của ví này.");
+  return { id: removed.id };
 });

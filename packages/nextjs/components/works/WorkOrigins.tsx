@@ -10,6 +10,7 @@ import { InfoSection } from "~~/components/copyright/InfoSection";
 import { Notice } from "~~/components/copyright/Notice";
 import { WalletSession, copyrightApi, useWalletSession } from "~~/components/copyright/WalletSession";
 import { addressSchema } from "~~/utils/copyrightDetails";
+import { getParsedError } from "~~/utils/scaffold-eth";
 import { verificationPath } from "~~/utils/shareLinks";
 import { parseFileHash } from "~~/utils/workFiles";
 import { originKinds, originProposal } from "~~/utils/workOrigins";
@@ -180,7 +181,7 @@ function SuggestOrigin({ wallet, hash }: { wallet: string; hash: string }) {
       setSource("");
       await queryClient.invalidateQueries({ queryKey: key });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Chưa lưu được đề xuất nguồn gốc.");
+      setError(getParsedError(err));
     } finally {
       setBusy(false);
     }
@@ -200,7 +201,8 @@ function SuggestOrigin({ wallet, hash }: { wallet: string; hash: string }) {
           />
         </label>
         <p id="origin-source-help" className="bqs-help">
-          Dùng bản nguồn đã được đăng ký trước phiên bản này.
+          Dùng bản nguồn đã được đăng ký trước phiên bản này. Theo Điều 14 và Điều 20 Luật SHTT, việc làm tác phẩm phái
+          sinh cần có sự cho phép hợp pháp của chủ sở hữu bản gốc; xác nhận nguồn gốc không thay thế giấy phép.
         </p>
         <label className="block">
           <span className="label">Quan hệ giữa hai phiên bản</span>
@@ -247,7 +249,7 @@ function PendingOrigins({ wallet, hash }: { wallet: string; hash?: string }) {
   const [page, setPage] = useState(0);
   const [busy, setBusy] = useState<string>();
   const [error, setError] = useState("");
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState("");
   const { signMessageAsync } = useSignMessage();
   const queryClient = useQueryClient();
   const query = useQuery({
@@ -266,14 +268,29 @@ function PendingOrigins({ wallet, hash }: { wallet: string; hash?: string }) {
     if (!item.approvalMessage || busy) return;
     setBusy(item.id);
     setError("");
-    setDone(false);
+    setDone("");
     try {
       const signature = await signMessageAsync({ message: item.approvalMessage, account: addressSchema.parse(wallet) });
       await copyrightApi("origins", "POST", { id: item.id, signature }, wallet);
       await queryClient.invalidateQueries({ queryKey: key });
-      setDone(true);
+      setDone("Đã xác nhận và công khai nguồn gốc.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Chưa xác nhận được nguồn gốc.");
+      setError(getParsedError(err));
+    } finally {
+      setBusy(undefined);
+    }
+  }
+  async function cancel(item: WorkOrigin) {
+    if (busy) return;
+    setBusy(item.id);
+    setError("");
+    setDone("");
+    try {
+      await copyrightApi("origins", "DELETE", { id: item.id }, wallet);
+      await queryClient.invalidateQueries({ queryKey: key });
+      setDone(item.approvalMessage ? "Đã từ chối đề xuất nguồn gốc." : "Đã thu hồi đề xuất nguồn gốc.");
+    } catch (err) {
+      setError(getParsedError(err));
     } finally {
       setBusy(undefined);
     }
@@ -293,7 +310,7 @@ function PendingOrigins({ wallet, hash }: { wallet: string; hash?: string }) {
       )}
       {done && (
         <Notice role="status" tone="success">
-          Đã xác nhận và công khai nguồn gốc.
+          {done}
         </Notice>
       )}
       {!hash && query.isPending && <p role="status">Đang tải đề xuất…</p>}
@@ -310,16 +327,26 @@ function PendingOrigins({ wallet, hash }: { wallet: string; hash?: string }) {
               <p className="bqs-help m-0">
                 {originKinds[item.kind]} · {item.approvalMessage ? "Chờ chữ ký của bạn" : "Chờ chữ ký của ví bản nguồn"}
               </p>
-              {item.approvalMessage && (
+              <div className="flex flex-wrap items-center gap-2">
+                {item.approvalMessage && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={Boolean(busy)}
+                    onClick={() => approve(item)}
+                  >
+                    {busy === item.id ? "Đang xử lý…" : "Ký xác nhận nguồn gốc"}
+                  </button>
+                )}
                 <button
                   type="button"
-                  className="btn btn-primary btn-sm"
+                  className="btn btn-outline btn-sm"
                   disabled={Boolean(busy)}
-                  onClick={() => approve(item)}
+                  onClick={() => cancel(item)}
                 >
-                  {busy === item.id ? "Đang xác nhận…" : "Ký xác nhận nguồn gốc"}
+                  {busy === item.id ? "Đang xử lý…" : item.approvalMessage ? "Từ chối đề xuất" : "Thu hồi đề xuất"}
                 </button>
-              )}
+              </div>
             </li>
           ))}
         </ul>

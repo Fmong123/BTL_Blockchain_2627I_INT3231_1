@@ -8,7 +8,7 @@ Luồng mục tiêu: **đăng ký → danh sách/tra cứu → xác minh → c�
 
 | Nghiệp vụ | Phạm vi |
 | --- | --- |
-| File | Ảnh JPG/PNG/WebP và PDF 20 MiB; MP3/WAV 100 MiB |
+| File | Ảnh JPG/PNG/WebP và PDF 20 MiB; MP3/WAV 100 MiB; Video MP4 500 MiB (trên WorkRegistry có `SUPPORTS_VIDEO`) |
 | Đăng ký | SHA-256, metadata, ví, timestamp; chặn trùng toàn hệ thống |
 | Tra cứu | Tên/ví/hash, loại file, tác phẩm của tôi; phân trang 10 mục |
 | Giấy phép | Miễn phí, có hạn, không chuyển nhượng; chỉ registrant cấp/thu hồi |
@@ -53,7 +53,7 @@ Nhóm 2 người chia phần C cho A/B. Chốt interface trước khi ghép UI; 
 
 ## Cải tiến sau khi ổn định phiên bản này
 
-Cập nhật 23/11/2026: nhánh ngyn_branch đã có SIWE, hồ sơ cá nhân/tổ chức, phân nhóm nội dung, metadata tác phẩm và điều khoản v2 có dấu vết chấp thuận. Đợt tiếp nối bổ sung QR/liên kết chia sẻ, trang tra cứu/in giấy phép và CI kiểm thử API với PostgreSQL. Phép đo WAV 20/50/100 MiB đã được ghi tại `docs/HANDOFF_NGYN.md`; không coi các mục này là tính năng chưa có.
+Cập nhật 08/12/2026: nhánh `main` đã hợp nhất `ngyn_branch` và hoàn thiện đồng bộ toàn hệ thống: SIWE, hồ sơ cá nhân/tổ chức, metadata tác phẩm có lịch sử chỉnh sửa & liên kết phát hành công khai, video MP4 (`WorkType.Video`), gom hồ sơ phiên bản, mời/ký xác nhận vai trò đồng tác giả, niêm phong bản nháp, sơ đồ nguồn gốc hai ví (kèm thu hồi/từ chối khi đang chờ), QR/in & tải PDF giấy phép, khai báo minh bạch AI & bảo lưu huấn luyện AI (Luật SHTT 131/2025/QH15 & Điều 5a Nghị định 134/2026/NĐ-CP), điều khoản cấp phép v3 (Điều 19, 47–48), chế độ Sepolia và CI PostgreSQL. Phép đo WAV 20/50/100 MiB đã được ghi tại `docs/HANDOFF_NGYN.md`.
 
 Theo thứ tự lợi ích/chi phí cho nhóm nhỏ:
 
@@ -64,7 +64,7 @@ Theo thứ tự lợi ích/chi phí cho nhóm nhỏ:
 5. IPFS cho bản xem trước/file được phép công khai, có pinning và quy tắc công bố; CID lưu riêng với SHA-256. Đây là thay đổi phạm vi, không phải phần đang thiếu của bản local.
 6. Indexer như Ponder khi lượng event lớn hoặc chạy mạng công khai; vẫn giữ contract làm nguồn quyết định quyền.
 
-Video, NFT/token, thanh toán, chuyển nhượng, chia tiền bản quyền, đồng tác giả, xác minh danh tính và phát hiện tương tự cần thiết kế nghiệp vụ riêng trước khi triển khai. Không gộp tất cả vào bài nhóm nhỏ.
+NFT/token, thanh toán, chuyển nhượng quyền sở hữu, chia tiền bản quyền, xác minh danh tính pháp lý (eKYC/CA) và phát hiện tương tự/đạo văn (perceptual hash/AI detection) cần thiết kế nghiệp vụ riêng trước khi triển khai. Không gộp tất cả vào bài nhóm nhỏ.
 
 ## Giới hạn phải giải thích khi bảo vệ
 

@@ -16,6 +16,7 @@ import { copyrightChain, transactionUrl } from "~~/copyright.config";
 import { draftOpeningSchema, draftProofSchema, readDraftSeal, sealInput } from "~~/utils/draftSeal";
 import type { DraftProof, SealBlock } from "~~/utils/draftSeal";
 import { hashFile } from "~~/utils/hashFile";
+import { getParsedError } from "~~/utils/scaffold-eth";
 import { verificationPath } from "~~/utils/shareLinks";
 import type { SelectedWorkFile } from "~~/utils/workFiles";
 
@@ -103,7 +104,7 @@ export function DraftSealScreen() {
       setProof(confirmed);
       setBlock(await readDraftSeal(confirmed, client, chainId));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Chưa tạo được niêm phong.");
+      setError(getParsedError(err));
     } finally {
       setSending(false);
     }

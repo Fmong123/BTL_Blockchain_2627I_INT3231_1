@@ -12,6 +12,7 @@ import { Notice } from "~~/components/copyright/Notice";
 import { WalletSession, copyrightApi, useWalletSession } from "~~/components/copyright/WalletSession";
 import { copyrightChain } from "~~/copyright.config";
 import { addressSchema } from "~~/utils/copyrightDetails";
+import { getParsedError } from "~~/utils/scaffold-eth";
 import { verificationPath } from "~~/utils/shareLinks";
 import type { PublicWorkCredit, WorkCreditInvitation } from "~~/utils/workCollaboration";
 
@@ -292,7 +293,7 @@ function SignCreditList({ invitations, wallet }: { invitations: WorkCreditInvita
       await queryClient.invalidateQueries({ queryKey: creditKey });
       setDone(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Chưa xác nhận được vai trò.");
+      setError(getParsedError(err));
     } finally {
       setBusy(undefined);
     }

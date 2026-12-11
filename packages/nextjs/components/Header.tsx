@@ -21,6 +21,7 @@ export const HeaderMenuLinks = () => {
   return menuLinks.map(({ label, href, Icon }) => {
     const isActive =
       (pathname === href && !isDetail) ||
+      (href === "/my" && pathname.startsWith("/my/")) ||
       (href === "/works" &&
         (isDetail ||
           pathname === "/" ||

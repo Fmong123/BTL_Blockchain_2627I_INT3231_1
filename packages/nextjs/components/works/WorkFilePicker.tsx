@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import Image from "next/image";
 import { Notice } from "~~/components/copyright/Notice";
@@ -25,6 +25,8 @@ type WorkFilePickerProps = {
 };
 
 export function WorkFilePicker({ value, disabled, allowVideo = true, onChange, onBusyChange }: WorkFilePickerProps) {
+  const inputId = useId();
+  const helpId = useId();
   const [isHashing, setIsHashing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState("");
@@ -86,20 +88,20 @@ export function WorkFilePicker({ value, disabled, allowVideo = true, onChange, o
   return (
     <div className="space-y-4">
       <div className="bqs-file-zone">
-        <label className="label font-semibold text-base-content" htmlFor="work-file">
+        <label className="label font-semibold text-base-content" htmlFor={inputId}>
           Chọn file tác phẩm
         </label>
         <input
-          id="work-file"
+          id={inputId}
           type="file"
           accept={allowVideo ? WORK_FILE_ACCEPT + ",.mp4" : WORK_FILE_ACCEPT}
           className="file-input file-input-bordered w-full"
           onChange={handleFileChange}
           disabled={disabled || isHashing}
-          aria-describedby="work-file-help"
+          aria-describedby={helpId}
           aria-invalid={Boolean(error)}
         />
-        <p id="work-file-help" className="mt-2 text-sm text-base-content/70">
+        <p id={helpId} className="mt-2 text-sm text-base-content/70">
           JPG, PNG, WebP, PDF: tối đa 20 MB · MP3, WAV: tối đa 100 MB
           {allowVideo && " · MP4: tối đa 500 MB"}. File được xử lý trên thiết bị của bạn.
         </p>
@@ -147,6 +149,16 @@ export function WorkFilePicker({ value, disabled, allowVideo = true, onChange, o
             <a href={previewUrl} target="_blank" rel="noreferrer" className="btn btn-outline btn-sm">
               Mở xem PDF
             </a>
+          )}
+          {previewUrl && value.workType === WorkType.Video && !previewError && (
+            <video
+              controls
+              preload="metadata"
+              src={previewUrl}
+              className="max-h-72 w-full rounded-lg bg-black"
+              aria-label={`Xem trước ${value.file.name}`}
+              onError={() => setPreviewError(true)}
+            />
           )}
           {previewError && (
             <Notice tone="warning" title="Chưa xem trước được tệp">

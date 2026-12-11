@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { MAX_RELEASE_URLS, categories, hashSchema, partyRoles } from "~~/utils/copyrightDetails";
+import {
+  MAX_RELEASE_URLS,
+  aiTrainingPolicyValues,
+  aiUsageValues,
+  categories,
+  hashSchema,
+  partyRoles,
+} from "~~/utils/copyrightDetails";
 
 const draftSchema = z.object({
   fileHash: hashSchema,
@@ -17,10 +24,16 @@ const draftSchema = z.object({
       certificate: z.string().max(2048),
       releaseUrls: z.array(z.string().max(500)).max(MAX_RELEASE_URLS).optional(),
       experienceUrl: z.string().max(500).optional(),
+      aiUsage: z.enum(aiUsageValues).optional(),
+      aiDisclosure: z.string().max(500).optional(),
+      aiTrainingPolicy: z.enum(aiTrainingPolicyValues).optional(),
     })
-    .transform(({ releaseUrls, experienceUrl, ...details }) => ({
+    .transform(({ releaseUrls, experienceUrl, aiUsage, aiDisclosure, aiTrainingPolicy, ...details }) => ({
       ...details,
       releaseUrls: releaseUrls ?? (experienceUrl ? [experienceUrl] : []),
+      aiUsage: aiUsage ?? "unspecified",
+      aiDisclosure: aiDisclosure ?? "",
+      aiTrainingPolicy: aiTrainingPolicy ?? "unspecified",
     })),
 });
 

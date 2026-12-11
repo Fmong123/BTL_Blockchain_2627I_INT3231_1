@@ -219,6 +219,9 @@ try {
     basis: "Tự sáng tạo",
     certificate: "",
     experienceUrl: "https://youtu.be/dQw4w9WgXcQ?t=30",
+    aiUsage: "assisted",
+    aiDisclosure: "Con người lên ý tưởng gốc và chỉnh sửa hậu kỳ.",
+    aiTrainingPolicy: "disallow",
   };
   await api(workPath, 403, { ...b, method: "PUT", body: details });
   await api(workPath, 400, {
@@ -358,7 +361,21 @@ try {
     (await api(graphPath, 200)).data.origins.map(row => row.id).sort(),
     [firstOrigin.id, pendingOrigin.id].sort(),
   );
-  console.log("PASS: directed provenance, single wallet and dual wallet signatures, private requests and group graph");
+  const cancelableOrigin = { sourceHash: fileHash, targetHash: otherOwnerHash, kind: "adaptation" };
+  const { data: cancelablePrepared } = await prepare(cancelableOrigin, b);
+  const cancelablePending = (
+    await api("origins", 200, {
+      ...b,
+      method: "POST",
+      body: { ...cancelableOrigin, signature: await recipient.signMessage({ message: cancelablePrepared.message }) },
+    })
+  ).data;
+  await api("origins", 200, { ...b, method: "DELETE", body: { id: cancelablePending.id } });
+  await api("origins", 404, { ...a, method: "DELETE", body: { id: cancelablePending.id } });
+  await api("origins", 404, { ...a, method: "DELETE", body: { id: pendingOrigin.id } });
+  console.log(
+    "PASS: directed provenance, single wallet and dual wallet signatures, private requests, cancellation and group graph",
+  );
 
   const invite = { fileHash, recipient: b.wallet, name: "Cộng tác viên thử", role: "Dựng MV" };
   await api("credits", 403, { ...b, method: "PUT", body: { ...invite, recipient: a.wallet } });
@@ -630,7 +647,8 @@ try {
   const grantReceipt = await publicClient.getTransactionReceipt({ hash: first.tx });
   const pinnedPath = first.path + "&block=" + grantReceipt.blockHash;
   const evidencePath = pinnedPath + "&evidence=1";
-  const version = { version: 2 };
+  const version = { version: 3 };
+  await api(first.path, 409, { ...a, method: "PUT", body: { version: 2 } });
   await api(first.path, 403, { ...b, method: "PUT", body: version });
   await api("terms?tx=" + grantWork + "&id=" + first.id, 404);
   await api(first.path + "&block=0x" + "00".repeat(32), 409, { ...a, method: "PUT", body: version });
